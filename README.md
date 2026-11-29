@@ -4,7 +4,10 @@ Rotina de estudos gamificada: cronograma semanal, XP, níveis, sequência de dia
 
 - App: https://joaovitortolentino.github.io/firmo/
 - Front-end: HTML/CSS/JS puro, PWA (instalável no iPhone pela opção "Adicionar à Tela de Início" do Safari).
-- Dados: `localStorage` + sincronização com Supabase (tabela `firmo_state`, protegida por RLS: cada usuário só acessa a própria linha).
+- Conta obrigatória (e-mail e senha). Dados no Supabase, protegidos por RLS (cada usuário só acessa os próprios):
+  - `firmo_state`: estado atual, sincronizado entre aparelhos.
+  - `firmo_events`: registro de toda ação, só cresce. Sem internet, as ações ficam numa fila no aparelho e sobem quando a conexão volta.
+  - `firmo_history`: cópia diária do estado, últimos 30 dias.
 
 ## Instalar no iPhone
 1. Abra o link no **Safari**.
@@ -19,4 +22,5 @@ js/app.js             lógica: rotina, XP, desafios, gráfico, sincronização
 sw.js                 service worker (uso offline)
 manifest.webmanifest  dados do app instalável
 icons/                ícones do app
+supabase/esquema.sql  tabelas e regras de acesso do banco
 ```

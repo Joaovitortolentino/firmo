@@ -384,7 +384,21 @@ function act(mut,o){
   if(a.streak!==b.streak)A($('#hstreak'),POP,{duration:500,fill:'none'});
   persist();refresh(freshIds);
 }
-function persist(){S.t=Date.now();saveLocal();clearTimeout(syncT);if(user)syncT=setTimeout(push,1500)}
+function persist(){S.t=Date.now();saveLocal();clearTimeout(syncT);if(user)syncT=setTimeout(sync,1500)}
+/* ---------- registro de ações (só cresce; fila local quando offline) ---------- */
+const OBK=LK+'-outbox';
+let outbox=(()=>{try{return JSON.parse(localStorage.getItem(OBK)||'[]')}catch(e){return []}})(),flushing=false;
+const saveOutbox=()=>{try{localStorage.setItem(OBK,JSON.stringify(outbox))}catch(e){}};
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+function log(tipo,dados){outbox.push({id:uuid(),ts:new Date().toISOString(),tipo,dados:dados||{},uid:user?user.id:S.owner||null});saveOutbox()}
+const mine=()=>outbox.filter(e=>!e.uid||(user&&e.uid===user.id));
+async function flush(){
+  if(!sb||!user)return false;if(flushing)return true;flushing=true;
+  try{for(;;){const lote=mine().slice(0,200);if(!lote.length)return true;
+    const {error}=await sb.from('firmo_events').upsert(lote.map(e=>({id:e.id,user_id:user.id,ts:e.ts,tipo:e.tipo,dados:e.dados})),{onConflict:'id',ignoreDuplicates:true});
+    if(error)return false;const ids=new Set(lote.map(e=>e.id));outbox=outbox.filter(e=>!ids.has(e.id));saveOutbox()}}
+  finally{flushing=false}
+}
 let edId=null;
 $('#f-day').innerHTML=DL.map((d,i)=>`<option value="${i}">${d}</option>`).join('');
 $('#f-a').innerHTML=Object.entries(AREAS).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
@@ -412,10 +426,11 @@ $('#form').addEventListener('submit',e=>{
   if(!$('#f-s').value||!$('#f-e').value)return;
   const day=+$('#f-day').value,id=edId||('n'+Date.now().toString(36));
   if(edId)removeId(edId);
-  S.tpl[day].push({id,s:$('#f-s').value,e:$('#f-e').value,a:$('#f-a').value,t,d:$('#f-d').value.trim()});
+  const nb={id,s:$('#f-s').value,e:$('#f-e').value,a:$('#f-a').value,t,d:$('#f-d').value.trim()};
+  log(edId?'bloco_editado':'bloco_criado',{dia:day,bloco:nb});S.tpl[day].push(nb);
   ui.day=day;closeEd();after(true);toast('Bloco salvo');
 });
-$('#del').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Toque de novo para excluir';return}const id=edId;closeEd();removeId(id);after(true)});
+$('#del').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Toque de novo para excluir';return}const id=edId,b0=find(id);closeEd();log('bloco_excluido',{id,titulo:b0&&b0.t});removeId(id);after(true)});
 $('#cancel').addEventListener('click',closeEd);
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeEd()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(celeOn)nextCele();else closeEd()}});
@@ -430,14 +445,14 @@ document.addEventListener('click',e=>{
     const id=t.dataset.tg,li=t.closest('li'),on=!li.classList.contains('ok');
     li.classList.toggle('ok',on);t.setAttribute('aria-pressed',String(on));
     A(t.firstElementChild,POP,{duration:440,fill:'none'});
-    act(()=>{const k=isoKey(curMon()),W=S.weeks[k]||(S.weeks[k]={});if(on){const b=find(id);W[id]=mkRec(b,ui.day)}else delete W[id];if(!Object.keys(W).length)delete S.weeks[k]},center(t));
+    act(()=>{const k=isoKey(curMon()),W=S.weeks[k]||(S.weeks[k]={});const b=find(id);log('bloco',{semana:k,dia:ui.day,id,titulo:b&&b.t,feito:on});if(on)W[id]=mkRec(b,ui.day);else delete W[id];if(!Object.keys(W).length)delete S.weeks[k]},center(t));
     return}
   if(t.dataset.ed){openEd(t.dataset.ed);return}
   if(t.dataset.law){
     const n=+t.dataset.law,on=!S.laws.includes(n);
     t.classList.toggle('ok',on);t.setAttribute('aria-pressed',String(on));
     A(t,POP,{duration:380,fill:'none'});
-    act(()=>{if(on){S.laws.push(n);S.lawAt[n]=Date.now()}else{S.laws.splice(S.laws.indexOf(n),1);delete S.lawAt[n]}},Object.assign(center(t),{law:true}));
+    act(()=>{log('capitulo',{n,feito:on,livro:S.book.t});if(on){S.laws.push(n);S.lawAt[n]=Date.now()}else{S.laws.splice(S.laws.indexOf(n),1);delete S.lawAt[n]}},Object.assign(center(t),{law:true}));
     $('#lawsN').textContent=`${S.laws.length} de ${S.book.n} capítulos`;return}
   if(t.id==='prev'||t.id==='next'){
     ui.off+=t.id==='next'?1:-1;const dx=t.id==='next'?24:-24;
@@ -446,44 +461,48 @@ document.addEventListener('click',e=>{
   if(t.id==='wnow2'){ui.off=0;ui.day=todayIdx;render(true);return}
   if(t.id==='add'){openEd(null);return}
   if(t.id==='copy'){navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Backup copiado')).catch(()=>toast('Não foi possível copiar'));return}
-  if(t.id==='restore'){if(!t.dataset.arm){t.dataset.arm='1';t.textContent='Toque de novo para restaurar';return}t.dataset.arm='';t.textContent='Restaurar cronograma padrão';S.tpl=JSON.parse(JSON.stringify(DEF));after(false);toast('Cronograma restaurado')}
+  if(t.id==='restore'){if(!t.dataset.arm){t.dataset.arm='1';t.textContent='Toque de novo para restaurar';return}t.dataset.arm='';t.textContent='Restaurar cronograma padrão';log('cronograma_restaurado');S.tpl=JSON.parse(JSON.stringify(DEF));after(false);toast('Cronograma restaurado')}
 });
 const num=v=>Math.max(0,parseInt(v,10)||0);
-$('#pg').addEventListener('change',e=>{const v=num(e.target.value);act(()=>{S.page=v;const ds=dkey(new Date());if(!S.pageLog.includes(ds)){S.pageLog.push(ds);S.pageLog=S.pageLog.slice(-400)}},center(e.target));renderRead()});
-$('#tot').addEventListener('change',e=>{S.total=num(e.target.value);persist();renderRead()});
-$('#bed').addEventListener('change',e=>{if(e.target.value){S.bed=e.target.value;persist();renderSet()}});
-$('#wake').addEventListener('change',e=>{if(e.target.value){S.wake=e.target.value;persist();renderSet()}});
-['snd','vib','cft'].forEach(k=>$('#'+k).addEventListener('change',e=>{S.fx[k]=e.target.checked;persist();if(k==='snd'&&S.fx.snd)SFX.tick();if(k==='cft'&&S.fx.cft){const c=center(e.target);burst(c.x,c.y,24,8)}if(k==='vib')buzz(15)}));
+$('#pg').addEventListener('change',e=>{const v=num(e.target.value);act(()=>{log('pagina',{v});S.page=v;const ds=dkey(new Date());if(!S.pageLog.includes(ds)){S.pageLog.push(ds);S.pageLog=S.pageLog.slice(-400)}},center(e.target));renderRead()});
+$('#tot').addEventListener('change',e=>{S.total=num(e.target.value);log('total_paginas',{v:S.total});persist();renderRead()});
+$('#bed').addEventListener('change',e=>{if(e.target.value){S.bed=e.target.value;log('ajuste',{k:'dormir',v:S.bed});persist();renderSet()}});
+$('#wake').addEventListener('change',e=>{if(e.target.value){S.wake=e.target.value;log('ajuste',{k:'acordar',v:S.wake});persist();renderSet()}});
+['snd','vib','cft'].forEach(k=>$('#'+k).addEventListener('change',e=>{S.fx[k]=e.target.checked;log('ajuste',{k,v:S.fx[k]});persist();if(k==='snd'&&S.fx.snd)SFX.tick();if(k==='cft'&&S.fx.cft){const c=center(e.target);burst(c.x,c.y,24,8)}if(k==='vib')buzz(15)}));
 /* ---------- livro ---------- */
-$('#bkT').addEventListener('change',e=>{const t=e.target.value.trim();if(!t)return;S.book.t=t;S.tpl.forEach(d=>d.forEach(b=>{if(b.a==='read')b.t=t}));persist();renderRead();renderDay(false)});
-$('#bkN').addEventListener('change',e=>{const n=Math.max(1,Math.min(200,parseInt(e.target.value,10)||1));S.book.n=n;S.laws=S.laws.filter(x=>x<=n);Object.keys(S.lawAt).forEach(k=>{if(+k>n)delete S.lawAt[k]});lastD=derive();persist();renderRead();refresh()});
+$('#bkT').addEventListener('change',e=>{const t=e.target.value.trim();if(!t)return;S.book.t=t;log('livro_nome',{v:t});S.tpl.forEach(d=>d.forEach(b=>{if(b.a==='read')b.t=t}));persist();renderRead();renderDay(false)});
+$('#bkN').addEventListener('change',e=>{const n=Math.max(1,Math.min(200,parseInt(e.target.value,10)||1));S.book.n=n;log('livro_capitulos',{v:n});S.laws=S.laws.filter(x=>x<=n);Object.keys(S.lawAt).forEach(k=>{if(+k>n)delete S.lawAt[k]});lastD=derive();persist();renderRead();refresh()});
 $('#newBook').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Toque de novo: zera os capítulos e mantém o XP';return}
   b.dataset.arm='';b.textContent='Terminei: começar novo livro';
-  act(()=>{S.lawArc+=S.laws.length;S.lawAtArc=S.lawAtArc.concat(Object.values(S.lawAt)).slice(-2000);S.laws=[];S.lawAt={};S.page=0;S.total=0;S.book={t:'Novo livro',n:20}},null);
+  act(()=>{log('livro_novo',{anterior:S.book.t,capitulos_lidos:S.laws.length});S.lawArc+=S.laws.length;S.lawAtArc=S.lawAtArc.concat(Object.values(S.lawAt)).slice(-2000);S.laws=[];S.lawAt={};S.page=0;S.total=0;S.book={t:'Novo livro',n:20}},null);
   renderRead();toast('Novo livro: edite o nome e os capítulos');});
 /* ---------- conta e sincronização ---------- */
-const MODEK='firmo-mode',APP_URL=location.origin+location.pathname;
-let mode=(()=>{try{return localStorage.getItem(MODEK)||''}catch(e){return ''}})();
-const setMode=m=>{mode=m;try{localStorage.setItem(MODEK,m)}catch(e){}};
+const APP_URL=location.origin+location.pathname;
 const syncStat=t=>{$('#syncS').textContent=t};
-function renderAcc(){$('#accE').textContent=user?user.email:'Sem conta: dados só neste aparelho';const b=$('#accB');b.textContent=user?'Sair':'Entrar';b.dataset.arm=''}
+function renderAcc(){$('#accE').textContent=user?user.email:'Não conectado';const b=$('#accB');b.textContent=user?'Sair':'Entrar';b.dataset.arm=''}
 function adopt(data){S=normalize(data);saveLocal();lastD=derive();lastLv=lastD.level;ACH.forEach(a=>{if(lastD.ach.has(a.id)&&!S.seen.includes(a.id))S.seen.push(a.id)});render(false)}
 async function push(){
-  if(!sb||!user)return;S.owner=user.id;syncStat('Sincronizando…');
+  if(!sb||!user)return false;S.owner=user.id;syncStat('Sincronizando…');
   const {error}=await sb.from('firmo_state').upsert({user_id:user.id,data:S,updated_at:new Date().toISOString()});
-  syncStat(error?'Erro ao sincronizar':'Sincronizado');
+  return !error;
+}
+async function sync(){
+  if(!sb||!user)return false;clearTimeout(syncT);
+  const ok=(await pull())&&(await flush()),n=mine().length;
+  syncStat(!ok?(navigator.onLine?'Erro ao sincronizar':'Offline')+(n?` · ${n} pendente${n>1?'s':''}`:''):'Sincronizado');
+  return ok&&!n;
 }
 async function pull(){
-  if(!sb||!user||pulling)return;pulling=true;syncStat('Sincronizando…');
+  if(!sb||!user)return false;if(pulling)return true;pulling=true;syncStat('Sincronizando…');
   try{
     if(S.owner&&S.owner!==user.id)adopt({});
     const {data,error}=await sb.from('firmo_state').select('data').eq('user_id',user.id).maybeSingle();
-    if(error){syncStat('Erro ao sincronizar');return}
+    if(error)return false;
     const rt=data&&data.data?data.data.t||0:0;
-    if(data&&data.data&&rt>(S.t||0)){adopt(data.data);syncStat('Sincronizado')}
-    else if(!data||(S.t||0)>rt)await push();
-    else syncStat('Sincronizado');
-  }finally{pulling=false}
+    if(data&&data.data&&rt>(S.t||0)){adopt(data.data);return true}
+    if(!data||(S.t||0)>rt)return await push();
+    return true;
+  }catch(e){return false}finally{pulling=false}
 }
 let aMode='in';
 function updAuth(keepMsg){
@@ -508,7 +527,6 @@ function ptErr(e){const m=String((e&&e.message)||e);
   if(/fetch|network/i.test(m))return 'Sem conexão. Tente de novo.';
   return 'Não deu certo: '+m;}
 $('#aSw').addEventListener('click',()=>{aMode=aMode==='up'?'in':'up';updAuth()});
-$('#aLocal').addEventListener('click',()=>{setMode('local');hideAuth();toast('Usando sem conta')});
 $('#aFg').addEventListener('click',async()=>{
   const em=$('#aE').value.trim();if(!em){amsg('Digite seu e-mail acima e toque em "Esqueci a senha".',1);return}
   if(!sb){amsg('Sem conexão com o servidor.',1);return}
@@ -517,19 +535,18 @@ $('#aFg').addEventListener('click',async()=>{
 });
 $('#aform').addEventListener('submit',async e=>{
   e.preventDefault();
-  if(!sb){amsg('Sem conexão com o servidor. Use sem conta por enquanto.',1);return}
+  if(!sb){amsg('Sem conexão com o servidor. Conecte-se à internet e tente de novo.',1);return}
   const em=$('#aE').value.trim(),pw=$('#aP').value,go=$('#aGo');
   if(aMode!=='reset'&&!/^\S+@\S+\.\S+$/.test(em)){amsg('Digite um e-mail válido.',1);return}
   if(pw.length<6){amsg('A senha precisa ter pelo menos 6 caracteres.',1);return}
   go.disabled=true;
   try{
-    if(aMode==='reset'){const {error}=await sb.auth.updateUser({password:pw});if(error)throw error;toast('Senha atualizada');setMode('cloud');hideAuth();return}
+    if(aMode==='reset'){const {error}=await sb.auth.updateUser({password:pw});if(error)throw error;toast('Senha atualizada');hideAuth();return}
     if(aMode==='up'){
       const {data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:APP_URL}});
       if(error)throw error;
       if(!data.session){aMode='in';updAuth();amsg('Conta criada. Abra o link de confirmação no seu e-mail e depois entre aqui.');return}
     }else{const {error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw error}
-    setMode('cloud');
   }catch(err){amsg(ptErr(err),1)}
   finally{go.disabled=false}
 });
@@ -537,24 +554,26 @@ $('#accB').addEventListener('click',async e=>{
   const b=e.currentTarget;
   if(!user){showAuth('in');return}
   if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Toque de novo para sair';return}
+  b.textContent='Sincronizando…';
+  if(!(await sync())){renderAcc();toast('Há ações que ainda não subiram. Conecte-se à internet antes de sair.',true);setTimeout(()=>$('#toast').classList.remove('on'),3500);return}
   try{await sb.auth.signOut()}catch(x){}
-  user=null;setMode('');adopt({});renderAcc();syncStat('');showAuth('in');
+  user=null;adopt({});renderAcc();syncStat('');showAuth('in');
 });
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)pull()});
-addEventListener('online',()=>{if(user)pull()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)sync()});
+addEventListener('online',()=>{if(user)sync()});
 async function boot(){
   renderAcc();
-  if(!window.supabase){syncStat(navigator.onLine?'Servidor indisponível':'Offline');if(mode!=='local'&&!S.t)showAuth('in');return}
+  if(!window.supabase){syncStat(navigator.onLine?'Servidor indisponível':'Offline');if(!S.owner)showAuth('in');return}
   sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'firmo-auth'}});
   sb.auth.onAuthStateChange((ev,session)=>{
     if(ev==='PASSWORD_RECOVERY'){showAuth('reset');return}
     const u=session?session.user:null,changed=(u&&u.id)!==(user&&user.id);
     user=u;renderAcc();
-    if(u&&changed){if(aMode!=='reset')hideAuth();setMode('cloud');setTimeout(pull,0)}
+    if(u&&changed){if(aMode!=='reset')hideAuth();setTimeout(sync,0)}
   });
   const {data}=await sb.auth.getSession();
   user=data&&data.session?data.session.user:null;renderAcc();
-  if(user)pull();else if(mode!=='local')showAuth('in');
+  if(user)sync();else showAuth('in');
 }
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 const roInd=new ResizeObserver(()=>placeInd());roInd.observe(document.body);
