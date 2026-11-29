@@ -387,10 +387,36 @@ function act(mut,o){
 function persist(){S.t=Date.now();saveLocal();clearTimeout(syncT);if(user)syncT=setTimeout(sync,1500)}
 /* ---------- registro de ações (só cresce; fila local quando offline) ---------- */
 const OBK=LK+'-outbox';
-let outbox=(()=>{try{return JSON.parse(localStorage.getItem(OBK)||'[]')}catch(e){return []}})(),flushing=false;
-const saveOutbox=()=>{try{localStorage.setItem(OBK,JSON.stringify(outbox))}catch(e){}};
+const PBK=LK+'-pend',SYK=LK+'-sync';
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')||d}catch(e){return d}};
+let outbox=load(OBK,[]),pend=load(PBK,[]),flushing=false;
+const saveOutbox=()=>{try{localStorage.setItem(OBK,JSON.stringify(outbox));localStorage.setItem(PBK,JSON.stringify(pend))}catch(e){}};
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
-function log(tipo,dados){outbox.push({id:uuid(),ts:new Date().toISOString(),tipo,dados:dados||{},uid:user?user.id:S.owner||null});saveOutbox()}
+function log(tipo,dados){const ev={id:uuid(),ts:new Date().toISOString(),tipo,dados:dados||{},uid:user?user.id:S.owner||null};outbox.push(ev);pend.push(ev);saveOutbox();return ev}
+/* ---------- uma única função aplica cada ação: no uso normal e ao mesclar aparelhos ---------- */
+const clone=o=>JSON.parse(JSON.stringify(o));
+const findIn=(X,id)=>{for(const d of X.tpl)for(const b of d)if(b.id===id)return b;return null};
+const removeIn=(X,id)=>X.tpl.forEach(d=>{const i=d.findIndex(x=>x.id===id);if(i>-1)d.splice(i,1)});
+function apply(X,ev){
+  const v=ev.dados||{},at=Date.parse(ev.ts)||Date.now();
+  switch(ev.tipo){
+    case 'bloco':{const W=X.weeks[v.semana]||(X.weeks[v.semana]={}),b=findIn(X,v.id);
+      if(v.feito)W[v.id]=v.rec||(b?Object.assign(mkRec(b,v.dia),{ts:at}):{d:v.dia,m:0,a:'dev',s:'00:00',ts:at});else delete W[v.id];
+      if(!Object.keys(W).length)delete X.weeks[v.semana];break}
+    case 'capitulo':{const i=X.laws.indexOf(v.n);if(v.feito){if(i<0)X.laws.push(v.n);X.lawAt[v.n]=v.at||at}else{if(i>-1)X.laws.splice(i,1);delete X.lawAt[v.n]}break}
+    case 'pagina':{X.page=v.v;const ds=v.dia||dkey(new Date(at));if(!X.pageLog.includes(ds)){X.pageLog.push(ds);X.pageLog=X.pageLog.slice(-400)}break}
+    case 'total_paginas':X.total=v.v;break;
+    case 'ajuste':if(v.k==='dormir')X.bed=v.v;else if(v.k==='acordar')X.wake=v.v;else if(v.k in X.fx)X.fx[v.k]=!!v.v;break;
+    case 'livro_nome':X.book.t=v.v;X.tpl.forEach(d=>d.forEach(b=>{if(b.a==='read')b.t=v.v}));break;
+    case 'livro_capitulos':X.book.n=v.v;X.laws=X.laws.filter(x=>x<=v.v);Object.keys(X.lawAt).forEach(k=>{if(+k>v.v)delete X.lawAt[k]});break;
+    case 'livro_novo':X.lawArc+=X.laws.length;X.lawAtArc=X.lawAtArc.concat(Object.values(X.lawAt)).slice(-2000);X.laws=[];X.lawAt={};X.page=0;X.total=0;X.book={t:'Novo livro',n:20};break;
+    case 'bloco_criado':case 'bloco_editado':removeIn(X,v.bloco.id);X.tpl[v.dia].push(clone(v.bloco));break;
+    case 'bloco_excluido':removeIn(X,v.id);break;
+    case 'cronograma_restaurado':X.tpl=clone(DEF);break;
+  }
+  return X;
+}
+const doEv=(tipo,dados)=>apply(S,log(tipo,dados));
 const mine=()=>outbox.filter(e=>!e.uid||(user&&e.uid===user.id));
 async function flush(){
   if(!sb||!user)return false;if(flushing)return true;flushing=true;
@@ -418,19 +444,16 @@ function closeEd(){
   const b=A(ov,[{opacity:1},{opacity:0}],{duration:260,fill:'forwards'});
   const done=()=>{ov.classList.remove('on');if(a)a.cancel();if(b)b.cancel()};if(a)a.onfinish=done;else done();
 }
-const removeId=id=>S.tpl.forEach(d=>{const i=d.findIndex(x=>x.id===id);if(i>-1)d.splice(i,1)});
 function after(anim){lastD=derive();persist();render(anim)}
 $('#form').addEventListener('submit',e=>{
   e.preventDefault();const t=$('#f-t').value.trim();
   if(!t){shake($('#f-t').closest('li'));$('#f-t').focus();return}
   if(!$('#f-s').value||!$('#f-e').value)return;
   const day=+$('#f-day').value,id=edId||('n'+Date.now().toString(36));
-  if(edId)removeId(edId);
-  const nb={id,s:$('#f-s').value,e:$('#f-e').value,a:$('#f-a').value,t,d:$('#f-d').value.trim()};
-  log(edId?'bloco_editado':'bloco_criado',{dia:day,bloco:nb});S.tpl[day].push(nb);
+  doEv(edId?'bloco_editado':'bloco_criado',{dia:day,bloco:{id,s:$('#f-s').value,e:$('#f-e').value,a:$('#f-a').value,t,d:$('#f-d').value.trim()}});
   ui.day=day;closeEd();after(true);toast('Bloco salvo');
 });
-$('#del').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Toque de novo para excluir';return}const id=edId,b0=find(id);closeEd();log('bloco_excluido',{id,titulo:b0&&b0.t});removeId(id);after(true)});
+$('#del').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Toque de novo para excluir';return}const id=edId,b0=find(id);closeEd();doEv('bloco_excluido',{id,titulo:b0&&b0.t});after(true)});
 $('#cancel').addEventListener('click',closeEd);
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeEd()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(celeOn)nextCele();else closeEd()}});
@@ -445,14 +468,14 @@ document.addEventListener('click',e=>{
     const id=t.dataset.tg,li=t.closest('li'),on=!li.classList.contains('ok');
     li.classList.toggle('ok',on);t.setAttribute('aria-pressed',String(on));
     A(t.firstElementChild,POP,{duration:440,fill:'none'});
-    act(()=>{const k=isoKey(curMon()),W=S.weeks[k]||(S.weeks[k]={});const b=find(id);log('bloco',{semana:k,dia:ui.day,id,titulo:b&&b.t,feito:on});if(on)W[id]=mkRec(b,ui.day);else delete W[id];if(!Object.keys(W).length)delete S.weeks[k]},center(t));
+    act(()=>{const b=find(id);doEv('bloco',{semana:isoKey(curMon()),dia:ui.day,id,titulo:b&&b.t,feito:on,rec:on&&b?mkRec(b,ui.day):undefined})},center(t));
     return}
   if(t.dataset.ed){openEd(t.dataset.ed);return}
   if(t.dataset.law){
     const n=+t.dataset.law,on=!S.laws.includes(n);
     t.classList.toggle('ok',on);t.setAttribute('aria-pressed',String(on));
     A(t,POP,{duration:380,fill:'none'});
-    act(()=>{log('capitulo',{n,feito:on,livro:S.book.t});if(on){S.laws.push(n);S.lawAt[n]=Date.now()}else{S.laws.splice(S.laws.indexOf(n),1);delete S.lawAt[n]}},Object.assign(center(t),{law:true}));
+    act(()=>doEv('capitulo',{n,feito:on,livro:S.book.t,at:Date.now()}),Object.assign(center(t),{law:true}));
     $('#lawsN').textContent=`${S.laws.length} de ${S.book.n} capítulos`;return}
   if(t.id==='prev'||t.id==='next'){
     ui.off+=t.id==='next'?1:-1;const dx=t.id==='next'?24:-24;
@@ -461,34 +484,52 @@ document.addEventListener('click',e=>{
   if(t.id==='wnow2'){ui.off=0;ui.day=todayIdx;render(true);return}
   if(t.id==='add'){openEd(null);return}
   if(t.id==='copy'){navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Backup copiado')).catch(()=>toast('Não foi possível copiar'));return}
-  if(t.id==='restore'){if(!t.dataset.arm){t.dataset.arm='1';t.textContent='Toque de novo para restaurar';return}t.dataset.arm='';t.textContent='Restaurar cronograma padrão';log('cronograma_restaurado');S.tpl=JSON.parse(JSON.stringify(DEF));after(false);toast('Cronograma restaurado')}
+  if(t.id==='restore'){if(!t.dataset.arm){t.dataset.arm='1';t.textContent='Toque de novo para restaurar';return}t.dataset.arm='';t.textContent='Restaurar cronograma padrão';doEv('cronograma_restaurado');after(false);toast('Cronograma restaurado')}
 });
 const num=v=>Math.max(0,parseInt(v,10)||0);
-$('#pg').addEventListener('change',e=>{const v=num(e.target.value);act(()=>{log('pagina',{v});S.page=v;const ds=dkey(new Date());if(!S.pageLog.includes(ds)){S.pageLog.push(ds);S.pageLog=S.pageLog.slice(-400)}},center(e.target));renderRead()});
-$('#tot').addEventListener('change',e=>{S.total=num(e.target.value);log('total_paginas',{v:S.total});persist();renderRead()});
-$('#bed').addEventListener('change',e=>{if(e.target.value){S.bed=e.target.value;log('ajuste',{k:'dormir',v:S.bed});persist();renderSet()}});
-$('#wake').addEventListener('change',e=>{if(e.target.value){S.wake=e.target.value;log('ajuste',{k:'acordar',v:S.wake});persist();renderSet()}});
-['snd','vib','cft'].forEach(k=>$('#'+k).addEventListener('change',e=>{S.fx[k]=e.target.checked;log('ajuste',{k,v:S.fx[k]});persist();if(k==='snd'&&S.fx.snd)SFX.tick();if(k==='cft'&&S.fx.cft){const c=center(e.target);burst(c.x,c.y,24,8)}if(k==='vib')buzz(15)}));
+$('#pg').addEventListener('change',e=>{const v=num(e.target.value);act(()=>doEv('pagina',{v,dia:dkey(new Date())}),center(e.target));renderRead()});
+$('#tot').addEventListener('change',e=>{doEv('total_paginas',{v:num(e.target.value)});persist();renderRead()});
+$('#bed').addEventListener('change',e=>{if(e.target.value){doEv('ajuste',{k:'dormir',v:e.target.value});persist();renderSet()}});
+$('#wake').addEventListener('change',e=>{if(e.target.value){doEv('ajuste',{k:'acordar',v:e.target.value});persist();renderSet()}});
+['snd','vib','cft'].forEach(k=>$('#'+k).addEventListener('change',e=>{doEv('ajuste',{k,v:e.target.checked});persist();if(k==='snd'&&S.fx.snd)SFX.tick();if(k==='cft'&&S.fx.cft){const c=center(e.target);burst(c.x,c.y,24,8)}if(k==='vib')buzz(15)}));
 /* ---------- livro ---------- */
-$('#bkT').addEventListener('change',e=>{const t=e.target.value.trim();if(!t)return;S.book.t=t;log('livro_nome',{v:t});S.tpl.forEach(d=>d.forEach(b=>{if(b.a==='read')b.t=t}));persist();renderRead();renderDay(false)});
-$('#bkN').addEventListener('change',e=>{const n=Math.max(1,Math.min(200,parseInt(e.target.value,10)||1));S.book.n=n;log('livro_capitulos',{v:n});S.laws=S.laws.filter(x=>x<=n);Object.keys(S.lawAt).forEach(k=>{if(+k>n)delete S.lawAt[k]});lastD=derive();persist();renderRead();refresh()});
+$('#bkT').addEventListener('change',e=>{const t=e.target.value.trim();if(!t)return;doEv('livro_nome',{v:t});persist();renderRead();renderDay(false)});
+$('#bkN').addEventListener('change',e=>{const n=Math.max(1,Math.min(200,parseInt(e.target.value,10)||1));doEv('livro_capitulos',{v:n});lastD=derive();persist();renderRead();refresh()});
 $('#newBook').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Toque de novo: zera os capítulos e mantém o XP';return}
   b.dataset.arm='';b.textContent='Terminei: começar novo livro';
-  act(()=>{log('livro_novo',{anterior:S.book.t,capitulos_lidos:S.laws.length});S.lawArc+=S.laws.length;S.lawAtArc=S.lawAtArc.concat(Object.values(S.lawAt)).slice(-2000);S.laws=[];S.lawAt={};S.page=0;S.total=0;S.book={t:'Novo livro',n:20}},null);
+  act(()=>doEv('livro_novo',{anterior:S.book.t,capitulos_lidos:S.laws.length}),null);
   renderRead();toast('Novo livro: edite o nome e os capítulos');});
 /* ---------- conta e sincronização ---------- */
 const APP_URL=location.origin+location.pathname;
 const syncStat=t=>{$('#syncS').textContent=t};
 function renderAcc(){$('#accE').textContent=user?user.email:'Não conectado';const b=$('#accB');b.textContent=user?'Sair':'Entrar';b.dataset.arm=''}
 function adopt(data){S=normalize(data);saveLocal();lastD=derive();lastLv=lastD.level;ACH.forEach(a=>{if(lastD.ach.has(a.id)&&!S.seen.includes(a.id))S.seen.push(a.id)});render(false)}
-async function push(){
-  if(!sb||!user)return false;S.owner=user.id;syncStat('Sincronizando…');
-  const {error}=await sb.from('firmo_state').upsert({user_id:user.id,data:S,updated_at:new Date().toISOString()});
-  return !error;
+const getSync=()=>{const x=load(SYK,null);return x&&user&&x.uid===user.id?x.at:null};
+const setSync=at=>{try{localStorage.setItem(SYK,JSON.stringify({uid:user.id,at}))}catch(e){}};
+const myPend=()=>pend.filter(e=>!e.uid||(user&&e.uid===user.id));
+const dropPend=P=>{const ids=new Set(P.map(e=>e.id));pend=pend.filter(e=>!ids.has(e.id));saveOutbox()};
+// aparelho que nunca sincronizou nesta conta: une os dois estados sem perder marcações
+function mergeStates(a,b){
+  a=normalize(clone(a));b=normalize(clone(b));const [n,o]=(b.t||0)>(a.t||0)?[b,a]:[a,b];
+  for(const k in o.weeks){const W=n.weeks[k]||(n.weeks[k]={});for(const id in o.weeks[k])if(!(id in W))W[id]=o.weeks[k][id]}
+  if(o.book.t===n.book.t)o.laws.forEach(x=>{if(!n.laws.includes(x)&&x<=n.book.n){n.laws.push(x);n.lawAt[x]=o.lawAt[x]}});
+  n.pageLog=[...new Set(n.pageLog.concat(o.pageLog))].sort().slice(-400);
+  n.seen=[...new Set(n.seen.concat(o.seen))];
+  return n;
+}
+// reconstrói o estado: última cópia diária + todas as ações registradas depois dela
+async function rebuild(){
+  const h=await sb.from('firmo_history').select('data').eq('user_id',user.id).order('dia',{ascending:false}).limit(1).maybeSingle();
+  if(h.error)return null;
+  const X=normalize(h.data?clone(h.data.data):{}),since=new Date(X.t||0).toISOString();let evs=[];
+  for(let from=0;;from+=1000){const r=await sb.from('firmo_events').select('ts,tipo,dados').eq('user_id',user.id).gt('ts',since).order('ts').range(from,from+999);
+    if(r.error)return null;evs=evs.concat(r.data);if(r.data.length<1000)break}
+  if(!h.data&&!evs.length)return null;
+  evs.forEach(e=>apply(X,e));X.t=Date.now();return X;
 }
 async function sync(){
   if(!sb||!user)return false;clearTimeout(syncT);
-  const ok=(await pull())&&(await flush()),n=mine().length;
+  const ok=(await pull())&&(await flush()),n=new Set(mine().concat(myPend()).map(e=>e.id)).size;
   syncStat(!ok?(navigator.onLine?'Erro ao sincronizar':'Offline')+(n?` · ${n} pendente${n>1?'s':''}`:''):'Sincronizado');
   return ok&&!n;
 }
@@ -496,12 +537,28 @@ async function pull(){
   if(!sb||!user)return false;if(pulling)return true;pulling=true;syncStat('Sincronizando…');
   try{
     if(S.owner&&S.owner!==user.id)adopt({});
-    const {data,error}=await sb.from('firmo_state').select('data').eq('user_id',user.id).maybeSingle();
-    if(error)return false;
-    const rt=data&&data.data?data.data.t||0:0;
-    if(data&&data.data&&rt>(S.t||0)){adopt(data.data);return true}
-    if(!data||(S.t||0)>rt)return await push();
-    return true;
+    for(let i=0;i<4;i++){
+      const r=await sb.from('firmo_state').select('data,updated_at').eq('user_id',user.id).maybeSingle();
+      if(r.error)return false;
+      const row=r.data,raw=row&&row.data,bad=!!row&&(!raw||typeof raw!=='object'||Array.isArray(raw));
+      const fixed=(!row&&!S.t)||bad?await rebuild():null;   // nuvem vazia ou corrompida: reconstrói
+      const known=getSync(),P=myPend(),R=bad?fixed||{}:raw;
+      let next,write;
+      if(!row){next=S.t?S:fixed||S;write=true}
+      else if(known&&row.updated_at===known&&!bad){if(!P.length){dropPend(P);return true}next=S;write=true}  // só este aparelho mudou
+      else if(!known){next=S.t?mergeStates(S,R):normalize(clone(R));write=!!S.t||bad}                      // primeiro sync neste aparelho
+      else{next=P.reduce((X,e)=>apply(X,e),normalize(clone(R)));write=P.length>0||bad}                     // outro aparelho mudou: minhas ações por cima
+      if(next!==S)adopt(next);
+      if(!write){setSync(row.updated_at);dropPend(P);return true}
+      S.owner=user.id;S.t=Math.max(Date.now(),S.t||0);saveLocal();
+      const now=new Date().toISOString();
+      const w=row?await sb.from('firmo_state').update({data:S,updated_at:now}).eq('user_id',user.id).eq('updated_at',row.updated_at).select('updated_at')
+                 :await sb.from('firmo_state').insert({user_id:user.id,data:S,updated_at:now}).select('updated_at');
+      if(w.error&&w.error.code!=='23505')return false;
+      if(!w.error&&w.data.length){setSync(w.data[0].updated_at);dropPend(P);return true}
+      // outro aparelho gravou no meio: busca de novo e mescla
+    }
+    return false;
   }catch(e){return false}finally{pulling=false}
 }
 let aMode='in';
@@ -557,6 +614,7 @@ $('#accB').addEventListener('click',async e=>{
   b.textContent='Sincronizando…';
   if(!(await sync())){renderAcc();toast('Há ações que ainda não subiram. Conecte-se à internet antes de sair.',true);setTimeout(()=>$('#toast').classList.remove('on'),3500);return}
   try{await sb.auth.signOut()}catch(x){}
+  try{localStorage.removeItem(SYK)}catch(e){}
   user=null;adopt({});renderAcc();syncStat('');showAuth('in');
 });
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)sync()});

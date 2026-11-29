@@ -8,6 +8,8 @@ Rotina de estudos gamificada: cronograma semanal, XP, níveis, sequência de dia
   - `firmo_state`: estado atual, sincronizado entre aparelhos.
   - `firmo_events`: registro de toda ação, só cresce. Sem internet, as ações ficam numa fila no aparelho e sobem quando a conexão volta.
   - `firmo_history`: cópia diária do estado, últimos 30 dias.
+- Sincronização sem perda: cada ação é aplicada por uma única função (`apply`). Quando dois aparelhos mudam ao mesmo tempo, o app pega a versão da nuvem e reaplica por cima as ações locais que ainda não tinham subido. A gravação só acontece se ninguém gravou no meio; se gravou, busca de novo e mescla.
+- Restauração automática: aparelho novo baixa tudo ao entrar; se o estado na nuvem sumir ou estiver corrompido, o app o reconstrói a partir da última cópia diária mais as ações registradas depois dela.
 
 ## Instalar no iPhone
 1. Abra o link no **Safari**.
