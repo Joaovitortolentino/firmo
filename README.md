@@ -10,3 +10,13 @@ Rotina de estudos gamificada: cronograma semanal, XP, níveis, sequência de dia
 1. Abra o link no **Safari**.
 2. Toque em **Compartilhar** → **Adicionar à Tela de Início**.
 3. Abra pelo ícone e entre com sua conta.
+
+## Estrutura
+```
+index.html            estrutura das telas
+css/style.css         estilos
+js/app.js             lógica: rotina, XP, desafios, gráfico, sincronização
+sw.js                 service worker (uso offline)
+manifest.webmanifest  dados do app instalável
+icons/                ícones do app
+```
