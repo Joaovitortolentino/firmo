@@ -154,7 +154,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 #cele.on{display:grid}
 #cele .box{max-width:340px}
 #cele .bi{width:128px;height:128px;margin:0 auto 18px}
-#cele .bi svg{width:100%;height:100%}
+#cele .bi svg{width:100%;height:100%;overflow:visible}
 #cele small{display:block;color:var(--gold);font-weight:600;font-size:13px;margin-bottom:6px}
 #cele h3{font-size:32px;font-weight:800;letter-spacing:-.025em;margin:0;line-height:1.1}
 #cele p{color:var(--mute);margin:8px 0 0;font-size:16px}
@@ -162,8 +162,9 @@ button{cursor:pointer;background:none;border:0;padding:0}
 #cele button{margin-top:24px;width:100%;height:52px;border-radius:var(--r);background:var(--gold);color:#000;font-weight:700;font-size:17px}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:46}
 .fxp{position:fixed;z-index:47;pointer-events:none;font-weight:800;font-size:20px;color:var(--gold2);text-shadow:0 2px 12px rgb(0 0 0/.8);white-space:nowrap}
-#splash{position:fixed;inset:0;z-index:50;background:#000;display:grid;place-content:center;justify-items:center;gap:16px;animation:spout .4s 3s forwards}
-#splash svg{width:84px;height:84px}
+#splash{position:fixed;inset:0;z-index:50;background:#000;display:grid;place-content:center;justify-items:center;gap:16px;animation:spout .4s 3.6s forwards}
+#splash svg{width:96px;height:96px;overflow:visible}
+.op{transform-box:fill-box;transform-origin:center}
 #splash div{font-size:20px;font-weight:600;letter-spacing:-.02em}
 @keyframes spout{to{opacity:0;visibility:hidden}}
 #auth{position:fixed;inset:0;z-index:48;background:#000;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top,0px)) 20px max(24px,env(safe-area-inset-bottom,0px));overflow:auto}
