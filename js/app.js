@@ -38,7 +38,7 @@ function normalize(x){
   if(!x.v&&!x.t)Object.assign(x,{v:3,tpl:EMPTY_WEEK(),areas:[],bed:'23:00',wake:'07:00',book:{t:'',n:20}}); // conta nova: rotina vazia
   if((x.v||1)<2){x.tpl=clone(DEF);x.v=2}
   if(x.v<3){x.v=3;x.legacy=true;if(!x.areas)x.areas=clone(LEGACY_AREAS)}  // conta antiga: mantém a rotina original
-  x.tpl=x.tpl||EMPTY_WEEK();x.areas=Array.isArray(x.areas)?x.areas:[];x.weeks=x.weeks||{};x.laws=x.laws||[];x.lawAt=x.lawAt||{};x.lawArc=x.lawArc||0;x.lawAtArc=x.lawAtArc||[];x.pageLog=x.pageLog||[];x.seen=x.seen||[];
+  x.tpl=x.tpl||EMPTY_WEEK();x.areas=Array.isArray(x.areas)?x.areas:[];x.weeks=x.weeks||{};x.chalDone=x.chalDone&&typeof x.chalDone==='object'?x.chalDone:{};x.laws=x.laws||[];x.lawAt=x.lawAt||{};x.lawArc=x.lawArc||0;x.lawAtArc=x.lawAtArc||[];x.pageLog=x.pageLog||[];x.seen=x.seen||[];
   x.bed=x.bed||'23:00';x.wake=x.wake||'07:00';x.page=x.page||0;x.total=x.total||0;
   x.book=Object.assign({t:RT,n:48},x.book||{});
   x.fx=Object.assign({snd:true,vib:true,cft:true},x.fx||{});
@@ -91,19 +91,90 @@ const ICONS=Object.fromEntries(Object.entries({
   code:'<path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/>',
   chart:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'}).map(([k,d])=>[k,ico(d,k==='check'?2.4:2)]));
 const CH={all:{n:'Feche o dia: conclua todos os blocos',x:30,ic:'check'},early:{n:'Madrugador: conclua um bloco antes das 7h',x:15,ic:'moon'},read:{n:'Leitura do dia em dia',x:10,ic:'book'},law:{n:'Avance no livro: marque um capítulo novo',x:15,ic:'book'},focus:{n:'Foco total: conclua 2 blocos de estudo',x:20,ic:'bolt'},page:{n:'Anote a página em que parou',x:5,ic:'pen'}};
-function chals(dt){
+function chalsOld(dt){
   const d=(dt.getDay()+6)%7,k=isoKey(monday(dt)),W=S.weeks[k]||{},bl=S.tpl[d],ds=dkey(dt);
   const study=bl.filter(b=>b.a!=='read'),early=bl.filter(b=>{const m=mins(b.s);return m>=120&&m<420}),rd=bl.filter(b=>b.a==='read');
   const lawsDay=Object.values(S.lawAt).concat(S.lawAtArc).filter(t=>dkey(new Date(t))===ds).length;
   const pool=[];
   if(early.length)pool.push(['early',early.some(b=>W[b.id])?1:0,1]);
   if(rd.length)pool.push(['read',rd.filter(b=>W[b.id]).length,rd.length]);
-  if(S.readOn)pool.push(['law',Math.min(1,lawsDay),1]);
+  pool.push(['law',Math.min(1,lawsDay),1]);
   if(study.length>=2)pool.push(['focus',Math.min(2,study.filter(b=>W[b.id]).length),2]);
-  if(S.readOn)pool.push(['page',S.pageLog.includes(ds)?1:0,1]);
+  pool.push(['page',S.pageLog.includes(ds)?1:0,1]);
   let s=hash(ds)%2147483647;const picks=[];
   while(picks.length<2&&pool.length){s=(s*16807+11)%2147483647;picks.push(pool.splice(s%pool.length,1)[0])}
   return [['all',bl.filter(b=>W[b.id]).length,bl.length],...picks].map(([id,cur,goal])=>Object.assign({id,cur:Math.min(cur,goal),goal,ok:goal>0&&cur>=goal},CH[id]));
+}
+/* ---------- desafios por disciplina: complementam o que o usuário planejou ---------- */
+const NEW_CHALS='2026-11-30';   // dias anteriores seguem a regra antiga
+const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const CATS=[
+  {ic:'code',re:/\b(program\w*|codig\w*|dev|desenvolv\w*|javascript|typescript|python|java|html|css|react|node|sql|banco de dados|algoritm\w*|software|git|github|api|ia|inteligencia artificial|machine learning|ciencia de dados|backend|frontend|web|automac\w*)\b/,t:[
+    'Escreva um trecho de código funcional usando o que estudou em {d}.',
+    'Explique em 3 frases, como para um iniciante, o conceito de {d} que viu hoje.',
+    'Resolva 1 exercício extra de lógica ou código ligado a {d}.',
+    'Leia 20 min da documentação oficial do que usou em {d}.',
+    'Faça um commit no GitHub com o que praticou hoje em {d}.']},
+  {ic:'pen',re:/\b(ingles|english|espanhol|frances|alemao|italiano|japones|coreano|mandarim|chines|idioma\w*|lingua estrangeira)\b/,t:[
+    'Escreva 5 frases em {d} contando como foi o seu dia.',
+    'Fale em voz alta por 2 minutos em {d}, sobre qualquer assunto.',
+    'Anote 10 palavras novas de {d} e use 3 delas em frases.',
+    'Assista 10 min de um vídeo em {d} sem legenda.']},
+  {ic:'chart',re:/\b(matematica|calculo|fisica|quimica|estatistica|algebra|geometria|trigonometria|contabilidade|engenharia|exatas|raciocinio logico)\b/,t:[
+    'Resolva 3 exercícios extras de {d}.',
+    'Explique com suas palavras a fórmula ou o conceito de {d} que estudou hoje.',
+    'Refaça sem consultar um exercício de {d} que você errou.',
+    'Monte um resumo de 5 linhas do que viu hoje em {d}.']},
+  {ic:'pen',re:/\b(portugues|redac\w*|gramatica|literatura|escrita|interpretacao de texto)\b/,t:[
+    'Escreva um parágrafo de 5 linhas aplicando o que viu em {d}.',
+    'Revise um texto seu procurando os pontos de {d} estudados hoje.',
+    'Leia 20 min de um texto e marque exemplos do que estudou em {d}.']},
+  {ic:'film',re:/\b(design|edicao|video|motion|after effects|premiere|davinci|3d|blender|fotografia|ilustrac\w*|desenho|figma|ui|ux|audiovisual|animac\w*|colorizac\w*|cinema)\b/,t:[
+    'Faça um estudo rápido de 15 min aplicando a técnica de {d} que viu hoje.',
+    'Analise uma referência profissional de {d} e anote 3 escolhas do autor.',
+    'Recrie em 20 min um detalhe de uma peça de referência de {d}.',
+    'Mostre para alguém ou publique o que você produziu hoje em {d}.']},
+  {ic:'bolt',re:/\b(music\w*|violao|guitarra|piano|teclado|canto|bateria|instrumento|producao musical|partitura)\b/,t:[
+    'Toque por 10 min extras o trecho mais difícil de {d}.',
+    'Grave 1 minuto praticando {d} e ouça de volta.',
+    'Estude 10 min de teoria ligada ao que praticou em {d}.']},
+  {ic:'book',re:/\b(historia|geografia|filosofia|sociologia|atualidades|antropologia)\b/,t:[
+    'Explique em voz alta, em 2 minutos, o tema de {d} de hoje.',
+    'Faça um mapa mental do assunto de {d} que estudou.',
+    'Relacione o tema de {d} de hoje com uma notícia atual.']},
+  {ic:'bolt',re:/\b(biologia|anatomia|medicina|enfermagem|fisiologia|farmacologia|nutric\w*|bioquimica|patologia|odontologia|fisioterapia)\b/,t:[
+    'Desenhe um esquema do processo ou estrutura de {d} que estudou.',
+    'Responda 5 questões de {d} sem consultar o material.',
+    'Explique o tema de {d} de hoje como se ensinasse um colega.']},
+  {ic:'book',re:/\b(direito|constitucional|penal|civil|concurso\w*|oab|legislac\w*|administrativo|tributario|trabalhista)\b/,t:[
+    'Resolva 5 questões de prova sobre {d}.',
+    'Leia a lei seca do tema de {d} estudado hoje.',
+    'Faça um resumo esquemático de {d} em 5 tópicos.']},
+  {ic:'chart',re:/\b(marketing|vendas|empreendedorismo|gestao|administracao|negocios|financas|economia|investimento\w*|lideranca|trafego|copywriting)\b/,t:[
+    'Aplique o conceito de {d} de hoje a um exemplo real, de uma empresa ou projeto seu.',
+    'Escreva 3 aprendizados de {d} e uma ação prática para amanhã.',
+    'Leia 20 min de um artigo ou estudo de caso sobre {d}.']}];
+const READ_T=['Escreva 3 linhas sobre a ideia principal da leitura de hoje.','Leia 10 min a mais hoje.','Anote a frase mais marcante da leitura de hoje e por quê.'];
+const BASE_T=['Explique em voz alta, em 2 minutos, o que estudou hoje em {d}.','Pratique 1 exercício extra de {d}.','Faça um resumo de 5 linhas do que viu hoje em {d}.','Estude 20 min a mais de {d} hoje.'];
+// tipo da disciplina: pelo nome; se não der, pelos títulos dos blocos dela
+function catOf(aid){
+  if(aid==='read')return {ic:'book',t:READ_T};
+  const a=S.areas.find(x=>x.id===aid),name=norm(a&&a.n),titles=norm(S.tpl.flat().filter(b=>b.a===aid).map(b=>b.t).join(' '));
+  return CATS.find(c=>c.re.test(name))||CATS.find(c=>c.re.test(titles))||{ic:'bolt',t:BASE_T};
+}
+function chals(dt){
+  const ds=dkey(dt);if(ds<NEW_CHALS)return chalsOld(dt);
+  const d=(dt.getDay()+6)%7,W=S.weeks[isoKey(monday(dt))]||{},bl=S.tpl[d],done=S.chalDone[ds]||[];
+  // 2 opções por disciplina do dia, escolhidas de forma estável para a data
+  const opts=[...new Set(bl.map(b=>b.a))].sort((a,b)=>hash(ds+a)-hash(ds+b)).map(aid=>{
+    const c=catOf(aid),nm=areaName(aid),h=hash(ds+':'+aid),n=c.t.length,i1=h%n,i2=n>1?(i1+1+(h>>>5)%(n-1))%n:-1;
+    return [i1,i2].filter(i=>i>=0).map(i=>({id:`x_${aid}_${i}`,n:c.t[i].replaceAll('{d}',nm),x:20,ic:c.ic,manual:true}));
+  });
+  const picks=[];for(let r=0;r<2;r++)for(const o of opts)if(o[r]&&picks.length<2)picks.push(o[r]);   // prioriza disciplinas diferentes
+  const out=[Object.assign({id:'all',cur:bl.filter(b=>W[b.id]).length,goal:bl.length},CH.all),...picks.map(p=>Object.assign(p,{cur:done.includes(p.id)?1:0,goal:1}))];
+  if(S.readOn){const lawsDay=Object.values(S.lawAt).concat(S.lawAtArc).filter(t=>dkey(new Date(t))===ds).length,
+    b=hash(ds+'livro')%2?['law',lawsDay,1]:['page',S.pageLog.includes(ds)?1:0,1];out.push(Object.assign({id:b[0],cur:b[1],goal:b[2]},CH[b[0]]))}
+  return out.map(c=>Object.assign(c,{cur:Math.min(c.cur,c.goal),ok:c.goal>0&&c.cur>=c.goal}));
 }
 const dayMin=d=>d.reduce((t,b)=>t+dur(b),0);
 const planMin=()=>S.tpl.reduce((s,d)=>s+dayMin(d),0);
@@ -147,7 +218,7 @@ function derive(){
     questsOf(k).forEach(q=>{if(q.ok){xp+=q.x;quests.add(k+':'+q.id)}});
     if(weekPctK(k)>=100)perfectWeeks++;
   }
-  S.pageLog.forEach(ds=>{const[y,m,d]=ds.split('-').map(Number);dates.set(ds,new Date(y,m-1,d))});
+  S.pageLog.concat(Object.keys(S.chalDone)).forEach(ds=>{const[y,m,d]=ds.split('-').map(Number);dates.set(ds,new Date(y,m-1,d))});
   Object.values(S.lawAt).concat(S.lawAtArc).forEach(t=>{const dt=new Date(t);dates.set(dkey(dt),new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()))});
   for(const[ds,dt]of dates)chals(dt).forEach(c=>{if(c.ok){xp+=c.x;chalCount++;chalSet.add(ds+':'+c.id);if(c.id==='all')perfect.add(ds)}});
   xp+=(S.laws.length+S.lawArc)*20;
@@ -281,7 +352,7 @@ function renderChals(fresh){
   const dt=selDate(),cs=chals(dt);
   $('#chH').textContent=isToday()?'Desafios de hoje':'Desafios do dia';
   $('#chN').textContent=`${cs.filter(c=>c.ok).length} de ${cs.length}`;
-  $('#chals').innerHTML=cs.map(c=>`<li class="ch${c.ok?' ok':''}" data-cid="${c.id}"><span class="ic">${c.ok?ICONS.check:ICONS[c.ic]}</span><div><b>${esc(c.n)}</b><div class="bar6"><i style="width:${c.goal?c.cur/c.goal*100:0}%"></i></div></div><span class="pill">+${c.x} XP</span></li>`).join('');
+  $('#chals').innerHTML=cs.map(c=>`<li class="ch${c.ok?' ok':''}" data-cid="${c.id}">${c.manual?`<button class="ic" data-cx="${esc(c.id)}" aria-pressed="${c.ok}" aria-label="${c.ok?'Desmarcar':'Marcar como feito'}: ${esc(c.n)}">${c.ok?ICONS.check:ICONS[c.ic]}</button>`:`<span class="ic">${c.ok?ICONS.check:ICONS[c.ic]}</span>`}<div><b>${esc(c.n)}</b>${c.manual?`<div class="cnt">${c.ok?'Feito':'Toque no ícone quando fizer'}</div>`:`<div class="bar6"><i style="width:${c.goal?c.cur/c.goal*100:0}%"></i></div>`}</div><span class="pill">+${c.x} XP</span></li>`).join('');
   (fresh||[]).forEach(id=>{const li=$(`#chals [data-cid="${id}"]`);if(li){A(li,[{background:'rgba(212,175,55,.35)'},{background:'rgba(212,175,55,0)'}],{duration:1200,fill:'none'});A(li.querySelector('.ic'),POP,{duration:500,fill:'none'});const r=li.getBoundingClientRect();burst(r.left+32,r.top+r.height/2,22,7)}});
 }
 function renderDay(anim){
@@ -530,7 +601,7 @@ function act(mut,o){
   if(dx>0){
     if(newCh.length)SFX.chal();else if(o&&o.law)SFX.law();else SFX.tick();
     buzz(12);if(o)burst(o.x,o.y,newDay.length?36:16,newDay.length?11:7);
-    newCh.filter(x=>!x.endsWith(':all')).forEach(x=>{const c=CH[x.split(':')[1]];toast(`Desafio concluído · +${c.x} XP`,false,true)});
+    newCh.filter(x=>!x.endsWith(':all')).forEach(x=>{const[y,m,d]=x.slice(0,10).split('-').map(Number),c=chals(new Date(y,m-1,d)).find(z=>z.id===x.slice(11));if(c)toast(`Desafio concluído · +${c.x} XP`,false,true)});
   }else if(dx<0)SFX.untick();
   if(newDay.length)celebrate({owl:true,small:'Dia perfeito',title:'Dia concluído!',sub:a.streak>1?`Sequência de ${a.streak} dias. Não quebre a corrente.`:'Primeiro dia da sua sequência.',xp:CH.all.x,snd:'day',big:true});
   newQ.forEach(x=>{const[k,id]=[x.slice(0,x.lastIndexOf(':')),x.slice(x.lastIndexOf(':')+1)],q=questsOf(k).find(z=>z.id===id);if(q)celebrate({icon:medalSVG(true,`<g transform="translate(16 16)" color="#000" opacity=".7">${ICONS[q.ic].replace('width="20" height="20"','width="24" height="24"')}</g>`),small:'Missão da semana',title:'Missão concluída!',sub:q.n,xp:q.x,snd:'badge'})});
@@ -574,6 +645,7 @@ function apply(X,ev){
     case 'disciplina_renomeada':{const a=X.areas.find(a=>a.id===v.id);if(a)a.n=v.n;break}
     case 'disciplina_excluida':X.areas=X.areas.filter(a=>a.id!==v.id);break;
     case 'rotina_configurada':X.setupDone=true;break;
+    case 'desafio':{const L=X.chalDone[v.dia]||(X.chalDone[v.dia]=[]),i=L.indexOf(v.id);if(v.feito){if(i<0)L.push(v.id)}else if(i>-1)L.splice(i,1);if(!L.length)delete X.chalDone[v.dia];break}
   }
   return X;
 }
@@ -628,6 +700,10 @@ document.addEventListener('click',e=>{
   if(t.dataset.pg){go(t.dataset.pg);return}
   if(t.dataset.rg){ui.rg=t.dataset.rg;chartSel=null;chartAnim=true;showPage();placeInd();drawChart();saveUi();return}
   if(t.dataset.day!==undefined){const d=+t.dataset.day,ch=d!==ui.day;ui.day=d;if(t.dataset.go){renderDay(false);refresh();go(t.dataset.go)}else{renderDay(ch);refresh();if(ch){A($('#chals'),UP,{duration:360});A($('.hero'),[{opacity:.4},{opacity:1}],{duration:360})}}return}
+  if(t.dataset.cx){const id=t.dataset.cx,dt=selDate(),ds=dkey(dt);
+    if(dt>new Date()){toast('Esse dia ainda não chegou');return}
+    const on=!(S.chalDone[ds]||[]).includes(id),c=chals(dt).find(z=>z.id===id);
+    A(t,POP,{duration:440,fill:'none'});act(()=>doEv('desafio',{dia:ds,id,feito:on,texto:c&&c.n}),center(t));return}
   if(t.dataset.tg){
     const id=t.dataset.tg,li=t.closest('li'),on=!li.classList.contains('ok');
     li.classList.toggle('ok',on);t.setAttribute('aria-pressed',String(on));
