@@ -426,7 +426,28 @@ $('#setup').addEventListener('click',e=>{const t=e.target.closest('button');if(!
   if(t.id==='suGo'){if(!S.tpl.some(d=>d.length)){$('#suMsg').textContent='Adicione pelo menos um horário de estudo.';return}closeSetup();toast('Rotina pronta',false,true);return}
   if(t.id==='suSkip'){closeSetup();return}
 });
+/* ---------- instalar o app (PWA) ---------- */
+let instEvt=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function instSteps(){
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),android=/Android/.test(ua);
+  if(ios)return 'No iPhone: abra no Safari, toque em Compartilhar (quadrado com seta) e depois em "Adicionar à Tela de Início".';
+  if(android)return 'No Android: menu ⋮ do navegador → "Instalar app" ou "Adicionar à tela inicial".';
+  if(navigator.brave)return 'No Brave: clique no ícone de instalar à direita da barra de endereço, ou abra o menu ☰ e procure "Instalar Firmo" (fica em "Salvar e compartilhar" ou "Mais ferramentas", conforme a versão).';
+  if(/Edg\//.test(ua))return 'No Edge: menu … → "Apps" → "Instalar este site como um aplicativo".';
+  if(/Firefox\//.test(ua))return 'O Firefox para computador não instala apps. Abra o Firmo no Chrome, Edge ou Brave para instalar.';
+  if(/Safari\//.test(ua)&&!/Chrome\//.test(ua))return 'No Safari do Mac: menu Arquivo → "Adicionar ao Dock".';
+  return 'No Chrome: clique no ícone de instalar à direita da barra de endereço, ou abra o menu ⋮ e procure "Instalar" (em "Transmitir, salvar e compartilhar").';
+}
+function renderInstall(){
+  const b=$('#install'),h=$('#instHelp');if(!b)return;
+  if(standalone()){b.textContent='App instalado';b.disabled=true;h.textContent='Se o ícone ainda for o antigo: desinstale o app e instale de novo pelo navegador. Seus dados ficam na conta.';return}
+  b.disabled=false;b.textContent='Instalar app';h.textContent=instEvt?'Instala o Firmo com ícone próprio, em tela cheia e funcionando offline.':instSteps();
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;renderInstall()});
+addEventListener('appinstalled',()=>{instEvt=null;toast('Firmo instalado',false,true);renderInstall()});
 function renderSet(){
+  renderInstall();
   renderAreas();
   $('#snd').checked=S.fx.snd;$('#vib').checked=S.fx.vib;$('#cft').checked=S.fx.cft;
   if(document.activeElement!==$('#bed'))$('#bed').value=S.bed;
@@ -577,6 +598,7 @@ document.addEventListener('click',e=>{
   if(t.id==='add'){openEd(null);return}
   if(t.id==='addArea'){newArea();return}
   if(t.id==='openSetup'){showSetup();return}
+  if(t.id==='install'){if(instEvt){instEvt.prompt();instEvt.userChoice.finally(()=>{instEvt=null;renderInstall()})}else{renderInstall();A($('#instHelp'),[{color:'var(--gold2)'},{color:'var(--mute)'}],{duration:1600})}return}
   if(t.dataset.ar){const a=S.areas.find(x=>x.id===t.dataset.ar),n=a&&askArea(a.n);if(n){doEv('disciplina_renomeada',{id:a.id,n});after(false);toast('Disciplina renomeada')}return}
   if(t.dataset.ad){const id=t.dataset.ad,used=S.tpl.reduce((c,d)=>c+d.filter(b=>b.a===id).length,0);
     if(used){toast(`${used} bloco${used>1?'s usam':' usa'} essa disciplina. Mude ou exclua antes.`);return}

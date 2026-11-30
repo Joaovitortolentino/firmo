@@ -122,6 +122,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .sw:checked{background:var(--gold)}
 .sw:checked::after{transform:translateX(20px)}
 .rowb{width:100%;text-align:left;padding:0 16px;min-height:50px;color:var(--gold);font-size:16px}
+.rowb:disabled{color:var(--mute)}
 .rowb.red{color:var(--red)}
 .note{color:var(--mute);font-size:13px;margin:8px 16px 0}
 .warn{color:var(--red)}
