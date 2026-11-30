@@ -14,6 +14,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const clone=o=>JSON.parse(JSON.stringify(o));
 const READ={id:'read',n:'Leitura'},LEGACY_AREAS=[{id:'av',n:'Audiovisual'},{id:'dev',n:'Programação e IA'}];
 const EMPTY_WEEK=()=>[[],[],[],[],[],[],[]];
+// tira o horário dos blocos mantendo a duração (sem depender de funções definidas mais abaixo)
+function noTimes(tpl){const mm=t=>{const[h,m]=String(t).split(':').map(Number);return (h||0)*60+(m||0)};tpl.forEach(d=>d.forEach(b=>{if(b.s&&b.e){let m=mm(b.e)-mm(b.s);if(m<=0)m+=1440;b.m=m;b.os=b.s;delete b.s;delete b.e}}));return tpl}
 const DN=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
 const DL=['Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado','Domingo'];
 const MO=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -38,6 +40,7 @@ function normalize(x){
   if(!x.v&&!x.t)Object.assign(x,{v:3,tpl:EMPTY_WEEK(),areas:[],bed:'23:00',wake:'07:00',book:{t:'',n:20}}); // conta nova: rotina vazia
   if((x.v||1)<2){x.tpl=clone(DEF);x.v=2}
   if(x.v<3){x.v=3;x.legacy=true;if(!x.areas)x.areas=clone(LEGACY_AREAS)}  // conta antiga: mantém a rotina original
+  if(x.legacy&&!x.untimed){noTimes(x.tpl||[]);x.untimed=1}  // horários vinham da rotina padrão, não do usuário
   x.tpl=x.tpl||EMPTY_WEEK();x.areas=Array.isArray(x.areas)?x.areas:[];x.weeks=x.weeks||{};x.chalDone=x.chalDone&&typeof x.chalDone==='object'?x.chalDone:{};x.laws=x.laws||[];x.lawAt=x.lawAt||{};x.lawArc=x.lawArc||0;x.lawAtArc=x.lawAtArc||[];x.pageLog=x.pageLog||[];x.seen=x.seen||[];
   x.bed=x.bed||'23:00';x.wake=x.wake||'07:00';x.page=x.page||0;x.total=x.total||0;
   x.book=Object.assign({t:RT,n:48},x.book||{});
@@ -54,7 +57,7 @@ let page=PAGES.includes(location.hash.slice(1))?location.hash.slice(1):'hoje';
 const mins=t=>{const[h,m]=String(t).split(':').map(Number);return (h||0)*60+(m||0)};
 const dur=b=>{if(!b.s||!b.e)return Math.max(5,+b.m||30);let d=mins(b.e)-mins(b.s);if(d<=0)d+=1440;return d};
 const sk=t=>{if(!t)return 1e4;const m=mins(t);return m<120?m+1440:m};  // sem horário: vai para o fim da lista
-const by=(a,b)=>sk(a.s)-sk(b.s);
+const by=(a,b)=>sk(a.s||a.os)-sk(b.s||b.os);
 const fmtH=m=>{const h=Math.floor(m/60),r=Math.round(m%60);return h?(r?`${h}h${String(r).padStart(2,'0')}`:`${h}h`):`${r}min`};
 const nf=n=>n.toLocaleString('pt-BR');
 const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
@@ -70,7 +73,7 @@ const find=id=>{for(const d of S.tpl)for(const b of d)if(b.id===id)return b;retu
 const isToday=()=>ui.off===0&&ui.day===todayIdx;
 const hash=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
 const xpOf=m=>Math.max(5,Math.round(m/3));
-const recOf=(id,v)=>{if(v&&typeof v==='object')return v;const b=find(id);if(!b)return null;return {d:S.tpl.findIndex(x=>x.includes(b)),m:dur(b),a:b.a,s:b.s}};
+const recOf=(id,v)=>{if(v&&typeof v==='object')return v;const b=find(id);if(!b)return null;return {d:S.tpl.findIndex(x=>x.includes(b)),m:dur(b),a:b.a,s:b.s||b.os}};
 const mkRec=(b,d)=>({d,m:dur(b),a:b.a,s:b.s,ts:Date.now()});
 const LVT_OLD=['Estagiário','Assistente','Editor','Motion designer','Animador 3D','Colorista','Diretor de arte','Diretor','Produtor executivo','Lenda'];
 const LVT=['Iniciante','Aprendiz','Estudante','Dedicado','Focado','Disciplinado','Avançado','Especialista','Mestre','Lenda'];
@@ -93,7 +96,7 @@ const ICONS=Object.fromEntries(Object.entries({
 const CH={all:{n:'Feche o dia: conclua todos os blocos',x:30,ic:'check'},early:{n:'Madrugador: conclua um bloco antes das 7h',x:15,ic:'moon'},read:{n:'Leitura do dia em dia',x:10,ic:'book'},law:{n:'Avance no livro: marque um capítulo novo',x:15,ic:'book'},focus:{n:'Foco total: conclua 2 blocos de estudo',x:20,ic:'bolt'},page:{n:'Anote a página em que parou',x:5,ic:'pen'}};
 function chalsOld(dt){
   const d=(dt.getDay()+6)%7,k=isoKey(monday(dt)),W=S.weeks[k]||{},bl=S.tpl[d],ds=dkey(dt);
-  const study=bl.filter(b=>b.a!=='read'),early=bl.filter(b=>{const m=mins(b.s);return m>=120&&m<420}),rd=bl.filter(b=>b.a==='read');
+  const study=bl.filter(b=>b.a!=='read'),early=bl.filter(b=>{const m=mins(b.s||b.os);return m>=120&&m<420}),rd=bl.filter(b=>b.a==='read');
   const lawsDay=Object.values(S.lawAt).concat(S.lawAtArc).filter(t=>dkey(new Date(t))===ds).length;
   const pool=[];
   if(early.length)pool.push(['early',early.some(b=>W[b.id])?1:0,1]);
@@ -518,7 +521,7 @@ $('#setup').addEventListener('click',e=>{const t=e.target.closest('button');if(!
     if(hasT&&(!s0||!e0||s0===e0)){$('#suMsg').textContent='Confira o horário de início e fim.';return}
     const when=hasT?{s:s0,e:e0}:{m:+$('#suM').value||30};
     [...suDays].sort().forEach((d,i)=>doEv('bloco_criado',{dia:d,bloco:Object.assign({id:'n'+Date.now().toString(36)+i,a,t:ti,d:''},when)}));
-    persist();suDays=new Set();$('#suTi').value='';$('#suMsg').textContent='Adicionado. Repita para outra disciplina ou toque em Próximo.';renderSetup();return}
+    persist();suDays=new Set();$('#suTi').value='';$('#suHasT').checked=false;$('#suHasT').dispatchEvent(new Event('change'));$('#suM').value='30';$('#suS').value='19:00';$('#suE').value='20:00';$('#suMsg').textContent='Adicionado. Repita para outra disciplina ou toque em Próximo.';renderSetup();return}
   if(t.id==='suPrev'){if(suStep>1)suShow(suStep-1);return}
   if(t.id==='suNext'){
     if(suStep===1&&!S.areas.length){$('#suMsg').textContent='Adicione pelo menos uma disciplina.';shake($('#suAF'));return}
@@ -663,7 +666,7 @@ function apply(X,ev){
     case 'livro_novo':X.lawArc+=X.laws.length;X.lawAtArc=X.lawAtArc.concat(Object.values(X.lawAt)).slice(-2000);X.laws=[];X.lawAt={};X.page=0;X.total=0;X.book={t:'Novo livro',n:20};break;
     case 'bloco_criado':case 'bloco_editado':removeIn(X,v.bloco.id);X.tpl[v.dia].push(clone(v.bloco));break;
     case 'bloco_excluido':removeIn(X,v.id);break;
-    case 'cronograma_restaurado':X.tpl=clone(DEF);break;
+    case 'cronograma_restaurado':X.tpl=noTimes(clone(DEF));break;
     case 'disciplina_criada':if(!X.areas.some(a=>a.id===v.id))X.areas.push({id:v.id,n:v.n});break;
     case 'disciplina_renomeada':{const a=X.areas.find(a=>a.id===v.id);if(a)a.n=v.n;break}
     case 'disciplina_excluida':X.areas=X.areas.filter(a=>a.id!==v.id);break;
@@ -687,7 +690,7 @@ const fillAreas=v=>{$('#f-a').innerHTML=areaList().map(a=>`<option value="${esc(
 function openEd(id){
   edId=id;const b=id?find(id):{a:(S.areas[0]||READ).id,t:'',d:'',m:30};if(!b)return;
   $('#f-day').value=id?S.tpl.findIndex(d=>d.some(x=>x.id===id)):ui.day;
-  $('#f-hasT').checked=!!b.s;$('#f-s').value=b.s||'19:00';$('#f-e').value=b.e||'20:00';$('#f-m').value=String(b.m&&[15,20,30,45,60,90,120,180].includes(+b.m)?b.m:30);timeRows();fillAreas(b.a);$('#f-t').value=b.t;$('#f-d').value=b.d||'';
+  $('#f-hasT').checked=!!b.s;$('#f-s').value=b.s||'19:00';$('#f-e').value=b.e||'20:00';{const fm=$('#f-m');fm.querySelectorAll('option.x').forEach(o=>o.remove());if(b.m&&![...fm.options].some(o=>+o.value===+b.m)){const o=new Option(fmtH(+b.m),String(b.m));o.className='x';fm.add(o)}fm.value=String(b.m||30)}timeRows();fillAreas(b.a);$('#f-t').value=b.t;$('#f-d').value=b.d||'';
   $('#edH').textContent=id?'Editar bloco':'Novo bloco';
   const del=$('#del');del.closest('ul').hidden=!id;del.textContent='Excluir bloco';del.dataset.arm='';
   const ov=$('#ov');ov.classList.add('on');
