@@ -52,8 +52,8 @@ let ui={off:0,day:todayIdx,at:0,rg:'semana'};
 try{const u=JSON.parse(localStorage.getItem(LK+'-ui')||'{}');if(u.at&&Date.now()-u.at<6e5)ui=Object.assign(ui,u)}catch(e){}
 let page=PAGES.includes(location.hash.slice(1))?location.hash.slice(1):'hoje';
 const mins=t=>{const[h,m]=String(t).split(':').map(Number);return (h||0)*60+(m||0)};
-const dur=b=>{let d=mins(b.e)-mins(b.s);if(d<=0)d+=1440;return d};
-const sk=t=>{const m=mins(t);return m<120?m+1440:m};
+const dur=b=>{if(!b.s||!b.e)return Math.max(5,+b.m||30);let d=mins(b.e)-mins(b.s);if(d<=0)d+=1440;return d};
+const sk=t=>{if(!t)return 1e4;const m=mins(t);return m<120?m+1440:m};  // sem horário: vai para o fim da lista
 const by=(a,b)=>sk(a.s)-sk(b.s);
 const fmtH=m=>{const h=Math.floor(m/60),r=Math.round(m%60);return h?(r?`${h}h${String(r).padStart(2,'0')}`:`${h}h`):`${r}min`};
 const nf=n=>n.toLocaleString('pt-BR');
@@ -371,7 +371,7 @@ function renderDay(anim){
   $('#days').innerHTML=DN.map((n,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);return `<button class="${i===ui.day?'on':''}${ui.off===0&&i===todayIdx?' today':''}" data-day="${i}" aria-pressed="${i===ui.day}">${n}<small>${d.getDate()}</small></button>`}).join('');
   const list=S.tpl[ui.day].slice().sort(by);
   $('#list').innerHTML=list.length?list.map(b=>{const ok=!!W[b.id];
-    return `<li class="blk${ok?' ok':''}"><span class="tm">${esc(b.s)}<small>${esc(b.e)}</small></span><div class="bd"><span class="tag">${esc(areaName(b.a))} · ${fmtH(dur(b))} · +${xpOf(dur(b))} XP</span><b>${esc(b.t)}</b>${b.d?`<p>${esc(b.d)}</p>`:''}</div><div class="act"><button class="ck" data-tg="${esc(b.id)}" aria-pressed="${ok}" aria-label="Concluir ${esc(b.t)}"><span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path class="ckp" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button><button class="ed" data-ed="${esc(b.id)}" aria-label="Editar ${esc(b.t)}"><svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1.5 1.5L6.5 7l-5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></li>`}).join(''):S.tpl.some(d=>d.length)?'<li class="empty">Dia livre. Descanso também faz parte do plano.</li>':`<li class="empty">Sua rotina está vazia. ${S.areas.length?'':'Comece criando suas disciplinas em Ajustes. Depois, '}toque em <b>Adicionar bloco</b> para cada horário de estudo.${S.areas.length?'':'<button class="rowb" data-pg="ajustes" style="padding:0;margin-top:6px">Criar disciplinas</button>'}</li>`;
+    return `<li class="blk${ok?' ok':''}${b.s?'':' nt'}">${b.s?`<span class="tm">${esc(b.s)}<small>${esc(b.e)}</small></span>`:''}<div class="bd"><span class="tag">${esc(areaName(b.a))} · ${fmtH(dur(b))} · +${xpOf(dur(b))} XP</span><b>${esc(b.t)}</b>${b.d?`<p>${esc(b.d)}</p>`:''}</div><div class="act"><button class="ck" data-tg="${esc(b.id)}" aria-pressed="${ok}" aria-label="Concluir ${esc(b.t)}"><span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path class="ckp" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button><button class="ed" data-ed="${esc(b.id)}" aria-label="Editar ${esc(b.t)}"><svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true"><path d="M1.5 1.5L6.5 7l-5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></li>`}).join(''):S.tpl.some(d=>d.length)?'<li class="empty">Dia livre. Descanso também faz parte do plano.</li>':`<li class="empty">Sua rotina está vazia. ${S.areas.length?'':'Comece criando suas disciplinas em Ajustes. Depois, '}toque em <b>Adicionar bloco</b> para cada horário de estudo.${S.areas.length?'':'<button class="rowb" data-pg="ajustes" style="padding:0;margin-top:6px">Criar disciplinas</button>'}</li>`;
   if(anim)stagger($$('#list>li'),[{opacity:0,transform:'translateX(18px)'},{opacity:1,transform:'none'}],40,{duration:380});
   placeInd();
 }
@@ -476,7 +476,7 @@ function renderSetup(){
   $('#suA').value=areaList().some(a=>a.id===v)?v:(S.areas[0]||READ).id;
   $('#suD').innerHTML=DN.map((n,i)=>`<button type="button" class="${suDays.has(i)?'on':''}" data-sudy="${i}" aria-pressed="${suDays.has(i)}">${n}</button>`).join('');
   const all=S.tpl.flatMap((d,i)=>d.map(b=>({b,i}))).sort((x,y)=>x.i-y.i||by(x.b,y.b));
-  $('#suList').innerHTML=all.length?all.map(({b,i})=>`<li><div class="fr"><span>${DN[i]} · ${esc(b.s)}–${esc(b.e)} · ${esc(b.t)}</span><button type="button" class="rowb red" data-sux="${esc(b.id)}" style="width:auto;padding:0">Remover</button></div></li>`).join(''):'<li class="empty">Nenhum horário ainda. Escolha a disciplina, os dias e o horário acima.</li>';
+  $('#suList').innerHTML=all.length?all.map(({b,i})=>`<li><div class="fr"><span>${DN[i]} · ${b.s?esc(b.s)+'–'+esc(b.e):fmtH(dur(b))} · ${esc(b.t)}</span><button type="button" class="rowb red" data-sux="${esc(b.id)}" style="width:auto;padding:0">Remover</button></div></li>`).join(''):'<li class="empty">Nenhum horário ainda. Escolha a disciplina, os dias e o horário acima.</li>';
   $('#suGo').textContent=all.length?`Começar com ${all.length} bloco${all.length>1?'s':''}`:'Começar';
 }
 function showSetup(){
@@ -503,10 +503,11 @@ $('#setup').addEventListener('click',e=>{const t=e.target.closest('button');if(!
   if(t.dataset.sudy!==undefined){const i=+t.dataset.sudy;suDays.has(i)?suDays.delete(i):suDays.add(i);renderSetup();return}
   if(t.dataset.sud){const id=t.dataset.sud;if(S.tpl.some(d=>d.some(b=>b.a===id))){$('#suMsg').textContent='Remova antes os horários dessa disciplina.';return}doEv('disciplina_excluida',{id});persist();renderSetup();return}
   if(t.dataset.sux){doEv('bloco_excluido',{id:t.dataset.sux});persist();renderSetup();return}
-  if(t.id==='suAdd'){const a=$('#suA').value,s0=$('#suS').value,e0=$('#suE').value,ti=$('#suTi').value.trim()||areaName(a);
+  if(t.id==='suAdd'){const a=$('#suA').value,hasT=$('#suHasT').checked,s0=$('#suS').value,e0=$('#suE').value,ti=$('#suTi').value.trim()||areaName(a);
     if(!suDays.size){$('#suMsg').textContent='Escolha pelo menos um dia.';return}
-    if(!s0||!e0||s0===e0){$('#suMsg').textContent='Confira o horário de início e fim.';return}
-    [...suDays].sort().forEach((d,i)=>doEv('bloco_criado',{dia:d,bloco:{id:'n'+Date.now().toString(36)+i,s:s0,e:e0,a,t:ti,d:''}}));
+    if(hasT&&(!s0||!e0||s0===e0)){$('#suMsg').textContent='Confira o horário de início e fim.';return}
+    const when=hasT?{s:s0,e:e0}:{m:+$('#suM').value||30};
+    [...suDays].sort().forEach((d,i)=>doEv('bloco_criado',{dia:d,bloco:Object.assign({id:'n'+Date.now().toString(36)+i,a,t:ti,d:''},when)}));
     persist();suDays=new Set();$('#suTi').value='';$('#suMsg').textContent='Adicionado. Repita para outras disciplinas ou toque em Começar.';renderSetup();return}
   if(t.id==='suGo'){if(!S.tpl.some(d=>d.length)){$('#suMsg').textContent='Adicione pelo menos um horário de estudo.';return}closeSetup();toast('Rotina pronta',false,true);return}
   if(t.id==='suSkip'){closeSetup();return}
@@ -669,9 +670,9 @@ let edId=null;
 $('#f-day').innerHTML=DL.map((d,i)=>`<option value="${i}">${d}</option>`).join('');
 const fillAreas=v=>{$('#f-a').innerHTML=areaList().map(a=>`<option value="${esc(a.id)}">${esc(a.n)}</option>`).join('')+'<option value="__new">+ Nova disciplina…</option>';$('#f-a').value=v};
 function openEd(id){
-  edId=id;const b=id?find(id):{s:'19:00',e:'20:00',a:(S.areas[0]||READ).id,t:'',d:''};if(!b)return;
+  edId=id;const b=id?find(id):{a:(S.areas[0]||READ).id,t:'',d:'',m:30};if(!b)return;
   $('#f-day').value=id?S.tpl.findIndex(d=>d.some(x=>x.id===id)):ui.day;
-  $('#f-s').value=b.s;$('#f-e').value=b.e;fillAreas(b.a);$('#f-t').value=b.t;$('#f-d').value=b.d||'';
+  $('#f-hasT').checked=!!b.s;$('#f-s').value=b.s||'19:00';$('#f-e').value=b.e||'20:00';$('#f-m').value=String(b.m&&[15,20,30,45,60,90,120,180].includes(+b.m)?b.m:30);timeRows();fillAreas(b.a);$('#f-t').value=b.t;$('#f-d').value=b.d||'';
   $('#edH').textContent=id?'Editar bloco':'Novo bloco';
   const del=$('#del');del.closest('ul').hidden=!id;del.textContent='Excluir bloco';del.dataset.arm='';
   const ov=$('#ov');ov.classList.add('on');
@@ -687,13 +688,16 @@ function after(anim){lastD=derive();persist();render(anim)}
 $('#form').addEventListener('submit',e=>{
   e.preventDefault();const t=$('#f-t').value.trim();
   if(!t){shake($('#f-t').closest('li'));$('#f-t').focus();return}
-  if(!$('#f-s').value||!$('#f-e').value)return;
+  const hasT=$('#f-hasT').checked;if(hasT&&(!$('#f-s').value||!$('#f-e').value||$('#f-s').value===$('#f-e').value)){shake($('#f-s').closest('li'));return}
   const day=+$('#f-day').value,id=edId||('n'+Date.now().toString(36));
-  doEv(edId?'bloco_editado':'bloco_criado',{dia:day,bloco:{id,s:$('#f-s').value,e:$('#f-e').value,a:$('#f-a').value,t,d:$('#f-d').value.trim()}});
+  doEv(edId?'bloco_editado':'bloco_criado',{dia:day,bloco:Object.assign({id,a:$('#f-a').value,t,d:$('#f-d').value.trim()},hasT?{s:$('#f-s').value,e:$('#f-e').value}:{m:+$('#f-m').value||30})});
   ui.day=day;closeEd();after(true);toast('Bloco salvo');
 });
 $('#del').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Toque de novo para excluir';return}const id=edId,b0=find(id);closeEd();doEv('bloco_excluido',{id,titulo:b0&&b0.t});after(true)});
 $('#cancel').addEventListener('click',closeEd);
+function timeRows(){const on=$('#f-hasT').checked;$$('#form .f-t1').forEach(l=>l.hidden=!on);$$('#form .f-t0').forEach(l=>l.hidden=on)}
+$('#f-hasT').addEventListener('change',timeRows);
+$('#suHasT').addEventListener('change',e=>{const on=e.target.checked;$$('#setup .su-t1').forEach(l=>l.hidden=!on);$$('#setup .su-t0').forEach(l=>l.hidden=on)});
 $('#bookOn').addEventListener('change',e=>{const on=e.target.checked;doEv('ajuste',{k:'livro',v:on});after(false);
   if(on){go('leitura');if(!S.book.t){toast('Cadastre o livro e quantos capítulos ele tem');setTimeout(()=>$('#bkT').focus(),400)}}else toast('Livro desligado. Seu progresso fica guardado.')});
 $('#suBookOn').addEventListener('change',e=>{$('#suBookF').hidden=!e.target.checked});

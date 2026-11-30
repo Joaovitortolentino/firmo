@@ -46,12 +46,14 @@
     <h2 class="gh"><span>1. Suas disciplinas</span></h2>
     <div class="chips" id="suAreas"></div>
     <form class="suadd" id="suAF"><input id="suAN" maxlength="40" placeholder="Ex.: Matemática" aria-label="Nova disciplina"><button class="abtn sm">Adicionar</button></form>
-    <h2 class="gh"><span>2. Horários de estudo</span></h2>
+    <h2 class="gh"><span>2. Demandas de estudo</span></h2>
     <ul class="group">
       <li><label class="fr">Disciplina<select id="suA"></select></label></li>
-      <li><label class="fr stk"><span>Título (opcional)</span><input id="suTi" maxlength="60" placeholder="Ex.: Exercícios da lista"></label></li>
-      <li><label class="fr">Início<input id="suS" type="time" value="19:00"></label></li>
-      <li><label class="fr">Fim<input id="suE" type="time" value="20:00"></label></li>
+      <li><label class="fr stk"><span>Demanda (opcional)</span><input id="suTi" maxlength="60" placeholder="Ex.: Exercícios da lista"></label></li>
+      <li><label class="fr">Definir horário<input class="sw" id="suHasT" type="checkbox"></label></li>
+      <li class="su-t1" hidden><label class="fr">Início<input id="suS" type="time" value="19:00"></label></li>
+      <li class="su-t1" hidden><label class="fr">Fim<input id="suE" type="time" value="20:00"></label></li>
+      <li class="su-t0"><label class="fr">Duração aproximada<select id="suM"><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 h</option><option value="90">1h30</option><option value="120">2 h</option><option value="180">3 h</option></select></label></li>
       <li style="padding:10px 16px"><div class="days7" id="suD"></div></li>
     </ul>
     <button class="addb" id="suAdd" type="button">Adicionar à rotina</button>
@@ -196,9 +198,11 @@
     </ul>
     <ul class="group">
       <li><label class="fr">Dia<select id="f-day"></select></label></li>
-      <li><label class="fr">Área<select id="f-a"></select></label></li>
-      <li><label class="fr">Início<input id="f-s" type="time" required></label></li>
-      <li><label class="fr">Fim<input id="f-e" type="time" required></label></li>
+      <li><label class="fr">Disciplina<select id="f-a"></select></label></li>
+      <li><label class="fr">Definir horário<input class="sw" id="f-hasT" type="checkbox"></label></li>
+      <li class="f-t1"><label class="fr">Início<input id="f-s" type="time"></label></li>
+      <li class="f-t1"><label class="fr">Fim<input id="f-e" type="time"></label></li>
+      <li class="f-t0"><label class="fr">Duração aproximada<select id="f-m"><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 h</option><option value="90">1h30</option><option value="120">2 h</option><option value="180">3 h</option></select></label></li>
     </ul>
     <ul class="group"><li><button type="button" class="rowb red" id="del">Excluir bloco</button></li></ul>
   </form>

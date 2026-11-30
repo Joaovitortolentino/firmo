@@ -202,3 +202,4 @@ button.ic{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--gold) 55%,transpa
 .days7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .days7 button{height:38px;border-radius:6px;background:var(--card3);color:var(--mute);font-size:13px;font-weight:600}
 .days7 button.on{background:var(--gold);color:#000}
+.blk.nt{grid-template-columns:minmax(0,1fr) auto}
