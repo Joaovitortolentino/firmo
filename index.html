@@ -38,6 +38,38 @@
     <button type="button" class="alnk" id="aFg">Esqueci a senha</button>
   </form>
 </div>
+<div id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suT">
+  <div class="sbox">
+    <h1 id="suT">Monte sua rotina</h1>
+    <p class="asub">Leva 2 minutos. Dá para mudar tudo depois.</p>
+    <h2 class="gh"><span>1. Suas disciplinas</span></h2>
+    <div class="chips" id="suAreas"></div>
+    <form class="suadd" id="suAF"><input id="suAN" maxlength="40" placeholder="Ex.: Matemática" aria-label="Nova disciplina"><button class="abtn sm">Adicionar</button></form>
+    <h2 class="gh"><span>2. Horários de estudo</span></h2>
+    <ul class="group">
+      <li><label class="fr">Disciplina<select id="suA"></select></label></li>
+      <li><label class="fr stk"><span>Título (opcional)</span><input id="suTi" maxlength="60" placeholder="Ex.: Exercícios da lista"></label></li>
+      <li><label class="fr">Início<input id="suS" type="time" value="19:00"></label></li>
+      <li><label class="fr">Fim<input id="suE" type="time" value="20:00"></label></li>
+      <li style="padding:10px 16px"><div class="days7" id="suD"></div></li>
+    </ul>
+    <button class="addb" id="suAdd" type="button">Adicionar à rotina</button>
+    <ul class="group" id="suList" style="margin-top:10px"></ul>
+    <h2 class="gh"><span>3. Sono (opcional)</span></h2>
+    <ul class="group">
+      <li><label class="fr">Dormir<input id="suBed" type="time"></label></li>
+      <li><label class="fr">Acordar<input id="suWake" type="time"></label></li>
+    </ul>
+    <h2 class="gh"><span>4. Livro que está lendo (opcional)</span></h2>
+    <ul class="group">
+      <li><label class="fr">Livro<input id="suBk" maxlength="80" style="max-width:62%" placeholder="Nome do livro"></label></li>
+      <li><label class="fr">Capítulos<input id="suBn" type="number" min="1" max="200" inputmode="numeric" value="20"></label></li>
+    </ul>
+    <p id="suMsg" class="asub" role="status" style="margin:14px 0 0"></p>
+    <button class="abtn" id="suGo" type="button">Começar</button>
+    <button class="alnk" id="suSkip" type="button">Configurar depois</button>
+  </div>
+</div>
 <header class="pbar glass"><div class="in">
   <span class="chip" id="hstreak" title="Dias seguidos"><svg width="20" height="22" viewBox="0 0 24 26"><path class="fl" d="M12 1c.8 4 6.5 6.6 6.5 12.6A6.5 6.5 0 0 1 12 20.2a6.5 6.5 0 0 1-6.5-6.6c0-3.1 1.7-5.2 3.5-6.6.1 2.5 1.2 4 2.7 4.4-.5-3.9.1-7.6.3-10.4z"/></svg><span id="hsn">0</span></span>
   <div class="lvw"><span class="lvb" id="hlv">Nv 1</span><div class="xpb"><i id="hxpb"></i></div></div>
@@ -70,7 +102,7 @@
     <ul class="group" id="quests" data-in></ul>
     <h2 class="gh" data-in><span>Medalhas</span><span id="mN"></span></h2>
     <div class="medals" id="medals" data-in></div>
-    <p class="note" data-in>XP: cada bloco vale 1 XP a cada 3 min, desafios diários de 5 a 30 XP, missões semanais de 80 a 150 XP e cada lei lida 20 XP.</p>
+    <p class="note" data-in>XP: cada bloco vale 1 XP a cada 3 min, desafios diários de 5 a 30 XP, missões semanais de 80 a 150 XP e cada capítulo lido 20 XP.</p>
   </section>
   <section class="page" id="p-progresso">
     <h1 class="lt" data-in>Progresso</h1>
@@ -84,14 +116,14 @@
     <h2 class="gh" data-in><span>Semana</span></h2>
     <div class="wnav" data-in><button class="chev" id="prev" aria-label="Semana anterior"><svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="wlab"></span><button class="chev" id="next" aria-label="Próxima semana"><svg width="12" height="20" viewBox="0 0 12 20"><path d="M2 2l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="card" style="margin-top:10px" data-in><div class="strip" id="strip"></div></div>
-    <h2 class="gh" data-in><span>Horas por área</span></h2>
+    <h2 class="gh" data-in><span>Horas por disciplina</span></h2>
     <ul class="group mlist" id="meters" data-in></ul>
   </section>
   <section class="page" id="p-leitura">
     <h1 class="lt" data-in>Leitura</h1>
     <p class="sub" id="readMin" data-in></p>
     <ul class="group" data-in>
-      <li><label class="fr">Livro<input id="bkT" type="text" maxlength="80" style="max-width:62%"></label></li>
+      <li><label class="fr">Livro<input id="bkT" type="text" maxlength="80" style="max-width:62%" placeholder="Nome do livro"></label></li>
       <li><label class="fr">Capítulos<input id="bkN" type="number" min="1" max="200" inputmode="numeric"></label></li>
       <li><label class="fr">Página atual<input id="pg" type="number" min="0" inputmode="numeric" placeholder="0"></label></li>
       <li><label class="fr">Total de páginas<input id="tot" type="number" min="0" inputmode="numeric" placeholder="480"></label></li>
@@ -104,12 +136,15 @@
   </section>
   <section class="page" id="p-ajustes">
     <h1 class="lt" data-in>Ajustes</h1>
-    <p class="sub" data-in>Conta, efeitos, rotina e dados.</p>
+    <p class="sub" data-in>Conta, disciplinas, efeitos e dados.</p>
     <h2 class="gh" data-in><span>Conta</span><span id="syncS"></span></h2>
     <ul class="group" data-in>
       <li><div class="fr"><span id="accE" style="overflow-wrap:anywhere">Sem conta</span><button class="rowb" id="accB" style="width:auto;padding:0 4px">Entrar</button></div></li>
     </ul>
     <p class="note" data-in>Seus dados ficam na nuvem, sincronizam entre aparelhos e toda ação fica registrada.</p>
+    <h2 class="gh" data-in><span>Disciplinas</span></h2>
+    <ul class="group" id="areas" data-in></ul>
+    <p class="note" data-in>Leitura é fixa e usa o livro da aba Leitura.</p>
     <h2 class="gh" data-in><span>Efeitos</span></h2>
     <ul class="group" data-in>
       <li><label class="fr">Sons<input class="sw" id="snd" type="checkbox"></label></li>
@@ -124,6 +159,7 @@
     <p class="note" id="sleep" data-in></p>
     <h2 class="gh" data-in><span>Dados</span></h2>
     <ul class="group" data-in>
+      <li><button class="rowb" id="openSetup">Abrir painel de rotina</button></li>
       <li><button class="rowb" id="copy">Copiar backup</button></li>
       <li><button class="rowb red" id="restore">Restaurar cronograma padrão</button></li>
     </ul>
@@ -143,7 +179,7 @@
     <div class="grab"></div>
     <div class="sh"><button type="button" id="cancel">Cancelar</button><h2 id="edH">Editar bloco</h2><button type="submit">Salvar</button></div>
     <ul class="group">
-      <li><label class="fr stk"><span>Título</span><input id="f-t" type="text" required maxlength="60" placeholder="Ex.: Motion design"></label></li>
+      <li><label class="fr stk"><span>Título</span><input id="f-t" type="text" required maxlength="60" placeholder="Ex.: Matemática: exercícios"></label></li>
       <li><label class="fr stk"><span>Detalhe</span><textarea id="f-d" rows="2" maxlength="240" placeholder="O que fazer neste bloco"></textarea></label></li>
     </ul>
     <ul class="group">
