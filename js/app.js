@@ -216,6 +216,7 @@ const medalSVG=(on,inner)=>`<svg viewBox="0 0 56 56" aria-hidden="true"><polygon
 const lvSVG=L=>medalSVG(true,`<text x="28" y="34.5" text-anchor="middle" font-size="${L>9?17:20}" font-weight="800" fill="#000" fill-opacity=".75" font-family="inherit">${L}</text>`);
 const HEAD='M24 18 L34 30 Q50 25 66 30 L76 18 Q83 34 82 52 Q80 82 50 88 Q20 82 18 52 Q17 34 24 18 Z';
 const owlSVG=(p,cls='')=>`<svg viewBox="0 0 100 100" class="${cls}" aria-hidden="true"><defs><clipPath id="${p}L"><rect x="0" y="0" width="50" height="33"/></clipPath><clipPath id="${p}R"><rect x="50" y="0" width="50" height="33"/></clipPath><clipPath id="${p}B"><rect x="0" y="31" width="100" height="69"/></clipPath></defs><g class="op" data-p="body"><path fill="#d4af37" clip-path="url(#${p}B)" d="${HEAD}"/></g><g class="op" data-p="earL"><path fill="#d4af37" clip-path="url(#${p}L)" d="${HEAD}"/></g><g class="op" data-p="earR"><path fill="#d4af37" clip-path="url(#${p}R)" d="${HEAD}"/></g><path class="op" data-p="disc" fill="#000" d="M50 42 Q45 35 37 35 Q26 36 26 49 Q27 61 38 61 Q45 61 50 55 Q55 61 62 61 Q73 61 74 49 Q74 36 63 35 Q55 35 50 42 Z"/><circle class="op eye" data-p="eyeL" cx="38" cy="49" r="5" fill="#d4af37"/><circle class="op eye" data-p="eyeR" cx="62" cy="49" r="5" fill="#d4af37"/><path class="op" data-p="beak" fill="#000" d="M45.5 64 L54.5 64 L50 71 Z"/></svg>`;
+const owlLv=(p,L)=>owlSVG(p).replace('</svg>',`<g class="lvbadge"><circle cx="77" cy="79" r="17" fill="#000" stroke="#d4af37" stroke-width="3.5"/><text x="77" y="${L>9?84.5:85.5}" text-anchor="middle" font-size="${L>99?11:L>9?15:18}" font-weight="800" fill="#d4af37" font-family="inherit">${L}</text></g></svg>`);
 const CQ=[];let celeOn=false,celeTok=0;
 function celebrate(c){CQ.push(c);if(!celeOn)nextCele()}
 function nextCele(){
@@ -228,16 +229,17 @@ function nextCele(){
   const tok=++celeTok,later=(ms,f)=>setTimeout(()=>{if(tok===celeTok&&celeOn)f()},ms),finale=()=>{(SFX[c.snd]||SFX.badge)();buzz([20,40,30]);rain(c.big?170:110)};
   if(c.owl&&!RM){
     // coruja montada peça por peça, vindas de vários pontos da tela
-    $('#ceI').innerHTML=owlSVG('c');
+    $('#ceI').innerHTML=c.level?owlLv('c',c.level):owlSVG('c');
     const parts=[...$('#ceI').querySelectorAll('.op')],STEP=130,DUR=620,end=(parts.length-1)*STEP+DUR;
     parts.forEach((p,i)=>{const ang=i/parts.length*Math.PI*2+Math.random()*.6,dist=230+Math.random()*90;
       A(p,[{opacity:0,transform:`translate(${Math.cos(ang)*dist}px,${Math.sin(ang)*dist}px) rotate(${(Math.random()-.5)*540}deg) scale(.3)`},{opacity:1,transform:'scale(1.12)',offset:.8},{opacity:1,transform:'none'}],{duration:DUR,delay:i*STEP,easing:'cubic-bezier(.25,.9,.35,1.15)',fill:'both'});
       later(i*STEP+DUR*.75,()=>{SFX.part(i);buzz(8)})});
+    const bd=$('#ceI .lvbadge');if(bd)A(bd,[{opacity:0,transform:'scale(0) rotate(-120deg)'},{opacity:1,transform:'scale(1.35) rotate(12deg)',offset:.6},{opacity:1,transform:'none'}],{duration:600,delay:end+60,easing:'cubic-bezier(.3,1.4,.5,1)',fill:'both'});
     later(end,()=>{A($('#ceI'),[{transform:'scale(1)'},{transform:'scale(1.14)'},{transform:'scale(1)'}],{duration:420,easing:'cubic-bezier(.3,1.4,.5,1)'});
       $$('#ceI .eye').forEach(e=>A(e,[{transform:'scaleY(1)'},{transform:'scaleY(.1)'},{transform:'scaleY(1)'}],{duration:220,delay:420}));finale()});
     stagger([$('#ceS'),$('#ceT'),$('#ceP'),x,$('#ceB')],UP,90,{delay:end+150,duration:460});
   }else{
-    if(c.owl)$('#ceI').innerHTML=owlSVG('c');
+    if(c.owl)$('#ceI').innerHTML=c.level?owlLv('c',c.level):owlSVG('c');
     A($('#ceI'),[{transform:'scale(.2) rotate(-25deg)',opacity:0},{transform:'scale(1.15) rotate(6deg)',opacity:1,offset:.6},{transform:'scale(1) rotate(0)'}],{duration:700,easing:'cubic-bezier(.3,1.4,.5,1)'});
     stagger([$('#ceS'),$('#ceT'),$('#ceP'),x,$('#ceB')],UP,70,{delay:250,duration:420});finale();
   }
@@ -463,7 +465,7 @@ function act(mut,o){
   }else if(dx<0)SFX.untick();
   if(newDay.length)celebrate({owl:true,small:'Dia perfeito',title:'Dia concluído!',sub:a.streak>1?`Sequência de ${a.streak} dias. Não quebre a corrente.`:'Primeiro dia da sua sequência.',xp:CH.all.x,snd:'day',big:true});
   newQ.forEach(x=>{const[k,id]=[x.slice(0,x.lastIndexOf(':')),x.slice(x.lastIndexOf(':')+1)],q=questsOf(k).find(z=>z.id===id);if(q)celebrate({icon:medalSVG(true,`<g transform="translate(16 16)" color="#000" opacity=".7">${ICONS[q.ic].replace('width="20" height="20"','width="24" height="24"')}</g>`),small:'Missão da semana',title:'Missão concluída!',sub:q.n,xp:q.x,snd:'badge'})});
-  if(a.level>lastLv){celebrate({icon:lvSVG(a.level),small:'Subiu de nível',title:`Nível ${a.level}`,sub:lvName(a.level),snd:'level',big:true})}
+  if(a.level>lastLv){celebrate({owl:true,level:a.level,small:'Subiu de nível',title:`Nível ${a.level}`,sub:lvName(a.level),snd:'level',big:true})}
   lastLv=Math.max(lastLv,a.level);
   ACH.forEach(x=>{if(a.ach.has(x.id)&&!S.seen.includes(x.id)){S.seen.push(x.id);celebrate({icon:medalSVG(true),small:'Conquista desbloqueada',title:x.n,sub:x.d,snd:'badge'})}});
   if(a.streak>b.streak&&!newDay.length&&a.streak>1)toast(`Sequência: ${a.streak} dias`,false,true);

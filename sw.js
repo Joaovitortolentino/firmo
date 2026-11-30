@@ -1,4 +1,4 @@
-const CACHE = 'firmo-v7';
+const CACHE = 'firmo-v8';
 const CORE = [
   './', './index.html', './css/style.css', './js/app.js', './manifest.webmanifest',
   './icons/logo.svg', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
