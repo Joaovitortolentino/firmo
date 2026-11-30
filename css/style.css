@@ -164,8 +164,6 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .fxp{position:fixed;z-index:47;pointer-events:none;font-weight:800;font-size:20px;color:var(--gold2);text-shadow:0 2px 12px rgb(0 0 0/.8);white-space:nowrap}
 #splash{position:fixed;inset:0;z-index:50;background:#000;display:grid;place-content:center;justify-items:center;gap:16px;animation:spout .4s 3s forwards}
 #splash svg{width:84px;height:84px}
-#splash .sr{fill:none;stroke:var(--gold);stroke-width:7;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:0;transform:rotate(-90deg);transform-origin:50% 50%}
-#splash .sc{fill:none;stroke:var(--gold);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0}
 #splash div{font-size:20px;font-weight:600;letter-spacing:-.02em}
 @keyframes spout{to{opacity:0;visibility:hidden}}
 #auth{position:fixed;inset:0;z-index:48;background:#000;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top,0px)) 20px max(24px,env(safe-area-inset-bottom,0px));overflow:auto}

@@ -720,8 +720,7 @@ if(RM||!sp.animate){
   start(false);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const s of ['#ringP','#hxpb'])$(s).style.transition=''}));
 }else{
-  A($('#spR'),[{strokeDashoffset:100},{strokeDashoffset:0}],{duration:720,easing:'cubic-bezier(.6,0,.2,1)',fill:'both'});
-  A($('#spC'),[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:320,delay:560,fill:'both'});
+  A($('#spL'),[{opacity:0,transform:'scale(.7) translateY(8px)'},{opacity:1,transform:'scale(1.06)',offset:.7},{opacity:1,transform:'none'}],{duration:760,easing:'cubic-bezier(.3,1.3,.5,1)',fill:'both'});
   A(sp.lastElementChild,[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:420,delay:200});
   setTimeout(()=>{const a=sp.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.06)'}],{duration:380,easing:EASE,fill:'forwards'});a.onfinish=()=>{sp.style.display='none'};start(true)},1050);
 }

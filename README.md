@@ -24,6 +24,6 @@ css/style.css         estilos
 js/app.js             lógica: rotina, XP, desafios, gráfico, sincronização
 sw.js                 service worker (uso offline)
 manifest.webmanifest  dados do app instalável
-icons/                ícones do app
+icons/                ícones do app e logo (logo.svg)
 supabase/esquema.sql  tabelas e regras de acesso do banco
 ```

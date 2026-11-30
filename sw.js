@@ -1,7 +1,7 @@
-const CACHE = 'firmo-v5';
+const CACHE = 'firmo-v6';
 const CORE = [
   './', './index.html', './css/style.css', './js/app.js', './manifest.webmanifest',
-  './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
+  './icons/logo.svg', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'
 ];
 self.addEventListener('install', e => {
