@@ -459,7 +459,7 @@ function renderRead(){
 }
 function renderAreas(){
   $('#areas').innerHTML=S.areas.map(a=>`<li><div class="fr"><span style="overflow-wrap:anywhere">${esc(a.n)}</span><span style="display:flex;gap:14px"><button class="rowb" data-ar="${esc(a.id)}" style="width:auto;padding:0">Renomear</button><button class="rowb red" data-ad="${esc(a.id)}" style="width:auto;padding:0">Excluir</button></span></div></li>`).join('')+'<li><button class="rowb" id="addArea">+ Nova disciplina</button></li>';
-  $('#restore').closest('ul').hidden=!S.legacy;
+  $('#restore').closest('li').hidden=!S.legacy;
 }
 function askArea(cur){
   const n=(prompt(cur?'Novo nome da disciplina':'Nome da disciplina (ex.: Matemática)',cur||'')||'').trim().slice(0,40);
@@ -477,11 +477,21 @@ function renderSetup(){
   $('#suD').innerHTML=DN.map((n,i)=>`<button type="button" class="${suDays.has(i)?'on':''}" data-sudy="${i}" aria-pressed="${suDays.has(i)}">${n}</button>`).join('');
   const all=S.tpl.flatMap((d,i)=>d.map(b=>({b,i}))).sort((x,y)=>x.i-y.i||by(x.b,y.b));
   $('#suList').innerHTML=all.length?all.map(({b,i})=>`<li><div class="fr"><span>${DN[i]} · ${b.s?esc(b.s)+'–'+esc(b.e):fmtH(dur(b))} · ${esc(b.t)}</span><button type="button" class="rowb red" data-sux="${esc(b.id)}" style="width:auto;padding:0">Remover</button></div></li>`).join(''):'<li class="empty">Nenhum horário ainda. Escolha a disciplina, os dias e o horário acima.</li>';
-  $('#suGo').textContent=all.length?`Começar com ${all.length} bloco${all.length>1?'s':''}`:'Começar';
+  $('#suCount').textContent=all.length?`${all.length} bloco${all.length>1?'s':''}`:'';suNextLabel();
+}
+// painel em passos: 1 disciplinas, 2 blocos, 3 sono, 4 livro
+let suStep=1;
+const nBlocks=()=>S.tpl.reduce((c,d)=>c+d.length,0);
+function suNextLabel(){const n=nBlocks();$('#suNext').textContent=suStep<4?'Próximo':n?`Começar com ${n} bloco${n>1?'s':''}`:'Começar'}
+function suShow(n){
+  suStep=n;$$('#setup .sustep').forEach(x=>x.hidden=+x.dataset.step!==n);
+  $('#suStepN').textContent=`Passo ${n} de 4`;$$('.suprog i').forEach((x,k)=>x.classList.toggle('on',k<n));
+  $('#suPrev').hidden=n===1;$('.sufoot').classList.toggle('one',n===1);$('#suMsg').textContent='';suNextLabel();$('#setup').scrollTop=0;
+  A($(`#setup .sustep[data-step="${n}"]`),[{opacity:0,transform:'translateX(20px)'},{opacity:1,transform:'none'}],{duration:280});
 }
 function showSetup(){
   $('#suBed').value=S.bed;$('#suWake').value=S.wake;$('#suBk').value=S.book.t;$('#suBn').value=S.book.n;$('#suBookOn').checked=!!S.readOn;$('#suBookF').hidden=!S.readOn;$('#suMsg').textContent='';
-  renderSetup();const el=$('#setup');el.hidden=false;el.scrollTop=0;A($('.sbox'),UP,{duration:460});
+  renderSetup();const el=$('#setup');el.hidden=false;suShow(1);A($('.sbox'),UP,{duration:460});
 }
 const needSetup=()=>user&&!S.legacy&&!S.setupDone&&!S.tpl.some(d=>d.length);
 function maybeSetup(){if(needSetup()&&$('#setup').hidden&&$('#auth').hidden)showSetup()}
@@ -508,8 +518,13 @@ $('#setup').addEventListener('click',e=>{const t=e.target.closest('button');if(!
     if(hasT&&(!s0||!e0||s0===e0)){$('#suMsg').textContent='Confira o horário de início e fim.';return}
     const when=hasT?{s:s0,e:e0}:{m:+$('#suM').value||30};
     [...suDays].sort().forEach((d,i)=>doEv('bloco_criado',{dia:d,bloco:Object.assign({id:'n'+Date.now().toString(36)+i,a,t:ti,d:''},when)}));
-    persist();suDays=new Set();$('#suTi').value='';$('#suMsg').textContent='Adicionado. Repita para outras disciplinas ou toque em Começar.';renderSetup();return}
-  if(t.id==='suGo'){if(!S.tpl.some(d=>d.length)){$('#suMsg').textContent='Adicione pelo menos um horário de estudo.';return}closeSetup();toast('Rotina pronta',false,true);return}
+    persist();suDays=new Set();$('#suTi').value='';$('#suMsg').textContent='Adicionado. Repita para outra disciplina ou toque em Próximo.';renderSetup();return}
+  if(t.id==='suPrev'){if(suStep>1)suShow(suStep-1);return}
+  if(t.id==='suNext'){
+    if(suStep===1&&!S.areas.length){$('#suMsg').textContent='Adicione pelo menos uma disciplina.';shake($('#suAF'));return}
+    if(suStep===2&&!nBlocks()){$('#suMsg').textContent='Adicione pelo menos um bloco.';shake($('#suAdd'));return}
+    if(suStep<4){suShow(suStep+1);return}
+    closeSetup();toast('Rotina pronta',false,true);return}
   if(t.id==='suSkip'){closeSetup();return}
 });
 /* ---------- instalar o app (PWA) ---------- */

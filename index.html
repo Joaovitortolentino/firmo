@@ -41,39 +41,56 @@
 </div>
 <div id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suT">
   <div class="sbox">
-    <h1 id="suT">Monte sua rotina</h1>
-    <p class="asub">Leva 2 minutos. Dá para mudar tudo depois.</p>
-    <h2 class="gh"><span>1. Suas disciplinas</span></h2>
-    <div class="chips" id="suAreas"></div>
-    <form class="suadd" id="suAF"><input id="suAN" maxlength="40" placeholder="Ex.: Matemática" aria-label="Nova disciplina"><button class="abtn sm">Adicionar</button></form>
-    <h2 class="gh"><span>2. Demandas de estudo</span></h2>
-    <ul class="group">
-      <li><label class="fr">Disciplina<select id="suA"></select></label></li>
-      <li><label class="fr stk"><span>Demanda (opcional)</span><input id="suTi" maxlength="60" placeholder="Ex.: Exercícios da lista"></label></li>
-      <li><label class="fr">Definir horário<input class="sw" id="suHasT" type="checkbox"></label></li>
-      <li class="su-t1" hidden><label class="fr">Início<input id="suS" type="time" value="19:00"></label></li>
-      <li class="su-t1" hidden><label class="fr">Fim<input id="suE" type="time" value="20:00"></label></li>
-      <li class="su-t0"><label class="fr">Duração aproximada<select id="suM"><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 h</option><option value="90">1h30</option><option value="120">2 h</option><option value="180">3 h</option></select></label></li>
-      <li style="padding:10px 16px"><div class="days7" id="suD"></div></li>
-    </ul>
-    <button class="addb" id="suAdd" type="button">Adicionar à rotina</button>
-    <ul class="group" id="suList" style="margin-top:10px"></ul>
-    <h2 class="gh"><span>3. Sono (opcional)</span></h2>
-    <ul class="group">
-      <li><label class="fr">Dormir<input id="suBed" type="time"></label></li>
-      <li><label class="fr">Acordar<input id="suWake" type="time"></label></li>
-    </ul>
-    <h2 class="gh"><span>4. Livro (opcional)</span></h2>
-    <ul class="group">
-      <li><label class="fr">Estou lendo um livro<input class="sw" id="suBookOn" type="checkbox"></label></li>
-    </ul>
-    <ul class="group" id="suBookF" hidden style="margin-top:8px">
-      <li><label class="fr">Livro<input id="suBk" maxlength="80" style="max-width:62%" placeholder="Nome do livro"></label></li>
-      <li><label class="fr">Capítulos<input id="suBn" type="number" min="1" max="200" inputmode="numeric" value="20"></label></li>
-    </ul>
-    <p id="suMsg" class="asub" role="status" style="margin:14px 0 0"></p>
-    <button class="abtn" id="suGo" type="button">Começar</button>
-    <button class="alnk" id="suSkip" type="button">Configurar depois</button>
+    <div class="suhead"><span id="suStepN">Passo 1 de 4</span><button class="alnk" id="suSkip" type="button">Configurar depois</button></div>
+    <div class="suprog" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+    <section class="sustep" data-step="1">
+      <h1 id="suT">Suas disciplinas</h1>
+      <p class="asub">O que você estuda? Adicione cada matéria ou área.</p>
+      <form class="suadd" id="suAF"><input id="suAN" maxlength="40" placeholder="Ex.: Matemática" aria-label="Nova disciplina"><button class="abtn sm">Adicionar</button></form>
+      <div class="chips" id="suAreas"></div>
+    </section>
+
+    <section class="sustep" data-step="2" hidden>
+      <h1>Seus blocos de estudo</h1>
+      <p class="asub">Escolha a disciplina e os dias. O horário é opcional. Repita para cada disciplina.</p>
+      <ul class="group">
+        <li><label class="fr">Disciplina<select id="suA"></select></label></li>
+        <li style="padding:10px 16px"><span class="lbl">Dias da semana</span><div class="days7" id="suD"></div></li>
+        <li><label class="fr stk"><span>Título (opcional)</span><input id="suTi" maxlength="60" placeholder="Ex.: Exercícios da lista"></label></li>
+        <li><label class="fr">Definir horário<input class="sw" id="suHasT" type="checkbox"></label></li>
+        <li class="su-t1" hidden><label class="fr">Início<input id="suS" type="time" value="19:00"></label></li>
+        <li class="su-t1" hidden><label class="fr">Fim<input id="suE" type="time" value="20:00"></label></li>
+        <li class="su-t0"><label class="fr">Duração aproximada<select id="suM"><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 h</option><option value="90">1h30</option><option value="120">2 h</option><option value="180">3 h</option></select></label></li>
+      </ul>
+      <button class="addb" id="suAdd" type="button">+ Adicionar bloco</button>
+      <h2 class="gh"><span>Sua semana</span><span id="suCount"></span></h2>
+      <ul class="group" id="suList"></ul>
+    </section>
+
+    <section class="sustep" data-step="3" hidden>
+      <h1>Sono</h1>
+      <p class="asub">Opcional. O app mostra quantas horas você dorme por noite.</p>
+      <ul class="group">
+        <li><label class="fr">Dormir<input id="suBed" type="time"></label></li>
+        <li><label class="fr">Acordar<input id="suWake" type="time"></label></li>
+      </ul>
+    </section>
+
+    <section class="sustep" data-step="4" hidden>
+      <h1>Livro</h1>
+      <p class="asub">Opcional. Ligue se quiser acompanhar um livro: aparece a aba Leitura para marcar capítulos e página.</p>
+      <ul class="group">
+        <li><label class="fr">Estou lendo um livro<input class="sw" id="suBookOn" type="checkbox"></label></li>
+      </ul>
+      <ul class="group" id="suBookF" hidden>
+        <li><label class="fr">Livro<input id="suBk" maxlength="80" style="max-width:62%" placeholder="Nome do livro"></label></li>
+        <li><label class="fr">Capítulos<input id="suBn" type="number" min="1" max="200" inputmode="numeric" value="20"></label></li>
+      </ul>
+    </section>
+
+    <p id="suMsg" class="asub" role="status"></p>
+    <div class="sufoot"><button class="abtn ghost" id="suPrev" type="button">Voltar</button><button class="abtn" id="suNext" type="button">Próximo</button></div>
   </div>
 </div>
 <header class="pbar glass"><div class="in">
