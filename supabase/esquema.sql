@@ -51,3 +51,38 @@ create policy firmo_events_select_own on public.firmo_events
 create policy firmo_events_insert_own on public.firmo_events
   for insert to authenticated with check ((select auth.uid()) = user_id);
 revoke update, delete, truncate on public.firmo_events from anon, authenticated;
+
+-- Lembretes por notificação push (função supabase/functions/firmo-notify).
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+create table public.firmo_push (
+  endpoint text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  tz text not null default 'America/Sao_Paulo',
+  criado_em timestamptz not null default now(),
+  sent_day date,
+  sent_slots int[] not null default '{}'
+);
+create index firmo_push_user on public.firmo_push (user_id);
+alter table public.firmo_push enable row level security;
+create policy firmo_push_select_own on public.firmo_push for select to authenticated using ((select auth.uid()) = user_id);
+create policy firmo_push_insert_own on public.firmo_push for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy firmo_push_update_own on public.firmo_push for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy firmo_push_delete_own on public.firmo_push for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- Segredos do servidor: chaves VAPID (geradas pela função na 1ª execução) e token do agendador.
+-- Sem políticas: só a função (service role) e o banco leem.
+create table public.firmo_secrets (k text primary key, v text not null);
+alter table public.firmo_secrets enable row level security;
+revoke all on public.firmo_secrets from anon, authenticated;
+insert into public.firmo_secrets (k, v) values ('cron', encode(extensions.gen_random_bytes(24), 'hex'));
+
+-- Agendador: chama a função a cada hora; ela decide quem avisar (12h, 18h, 21h no fuso de cada aparelho).
+select cron.schedule('firmo-lembretes', '0 * * * *', $job$
+  select net.http_post(
+    url := 'https://zskgxijbybkqmyjzgloa.supabase.co/functions/v1/firmo-notify',
+    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret',(select v from public.firmo_secrets where k='cron')),
+    body := '{}'::jsonb, timeout_milliseconds := 30000)
+$job$);

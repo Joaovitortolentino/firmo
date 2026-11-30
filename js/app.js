@@ -159,7 +159,11 @@ function derive(){
 }
 /* ---------- sound, haptics, particles ---------- */
 let AC=null;
-function ac(){if(!S.fx.snd)return null;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
+function ac(){if(!S.fx.snd)return null;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume().catch(()=>{});return AC}catch(e){return null}}
+// celular: o áudio só é liberado dentro de um toque, e o iPhone o "interrompe" ao ir para segundo plano.
+// a cada toque, retoma e toca um som vazio para manter o áudio liberado.
+function unlockAudio(){if(AC&&AC.state==='running')return;const a=ac();if(!a)return;try{const b=a.createBufferSource();b.buffer=a.createBuffer(1,1,22050);b.connect(a.destination);b.start(0)}catch(e){}}
+['touchend','pointerdown','keydown'].forEach(t=>addEventListener(t,unlockAudio,{passive:true,capture:true}));
 function tone(f,t0,d,type,g){const a=ac();if(!a)return;const t=a.currentTime+t0,o=a.createOscillator(),v=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g||.12,t+.012);v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v).connect(a.destination);o.start(t);o.stop(t+d+.03)}
 const SFX={
   tick:()=>{tone(880,0,.14,'triangle',.13);tone(1320,.07,.2,'triangle',.11)},
@@ -178,7 +182,7 @@ Object.assign(SFX,{
   blink:()=>tone(2600,0,.05,'sine',.025),
   name:()=>{tone(784,0,.5,'sine',.07);tone(1175,.09,.6,'sine',.06)},      // nome aparece
   part:i=>{whoosh(0,.16,1200,3200,.05);tone([523,587,659,784,880,1047,1175][i%7],.14,.22,'triangle',.1)}}); // peça encaixando
-const soundOK=()=>{const a=ac();return !!a&&a.state==='running'};  // sem toque prévio o navegador bloqueia o áudio
+const soundOK=()=>!!AC&&AC.state==='running';  // não cria o áudio fora de um toque (o iPhone pode travá-lo)  // sem toque prévio o navegador bloqueia o áudio
 const buzz=p=>{try{if(S.fx.vib&&navigator.vibrate)navigator.vibrate(p)}catch(e){}};
 const cv=$('#fx'),cx=cv.getContext('2d');let parts=[],raf=0;
 function fit(){const r=window.devicePixelRatio||1;cv.width=innerWidth*r;cv.height=innerHeight*r;cx.setTransform(r,0,0,r,0,0)}
@@ -446,7 +450,45 @@ function renderInstall(){
 }
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;renderInstall()});
 addEventListener('appinstalled',()=>{instEvt=null;toast('Firmo instalado',false,true);renderInstall()});
+/* ---------- lembretes por notificação ---------- */
+const FN=SB_URL+'/functions/v1/firmo-notify';
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const b64u=k=>{const r=atob((k+'='.repeat((4-k.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+const pushSub=async()=>{try{return await (await navigator.serviceWorker.ready).pushManager.getSubscription()}catch(e){return null}};
+let notifOn=false;
+async function renderNotif(){
+  const b=$('#notif'),h=$('#notifHelp'),tl=$('#notifTest').closest('li');
+  if(!pushOK()){b.disabled=true;b.textContent='Lembretes indisponíveis';tl.hidden=true;
+    h.textContent=isIOS()&&!standalone()?'No iPhone, os lembretes só funcionam com o Firmo instalado na Tela de Início (veja App acima) e iOS 16.4 ou mais novo. Instale e abra por lá.':'Este navegador não suporta notificações.';return}
+  const sub=await pushSub();notifOn=!!sub&&Notification.permission==='granted';
+  b.disabled=false;b.textContent=notifOn?'Desativar lembretes':'Ativar lembretes';tl.hidden=!notifOn;
+  h.textContent=Notification.permission==='denied'?'As notificações estão bloqueadas para o Firmo. Libere nas configurações do celular ou do navegador.'
+    :notifOn?'Lembretes às 12h, 18h e 21h nos dias com blocos pendentes. Fechou o dia, não chega nada.'
+    :'Receba lembretes às 12h, 18h e 21h quando ainda houver blocos pendentes no dia.';
+}
+async function toggleNotif(){
+  if(!user||!sb){toast('Entre na conta primeiro');return}
+  if(notifOn){const sub=await pushSub();if(sub){await sb.from('firmo_push').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe().catch(()=>{})}toast('Lembretes desativados');renderNotif();return}
+  const perm=await Notification.requestPermission();   // precisa ser o primeiro passo do toque (exigência do iPhone)
+  if(perm!=='granted'){renderNotif();return}
+  try{
+    const {key}=await (await fetch(FN+'?op=key')).json(),reg=await navigator.serviceWorker.ready;
+    const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
+    const j=sub.toJSON(),tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo';
+    const {error}=await sb.from('firmo_push').upsert({endpoint:j.endpoint,user_id:user.id,p256dh:j.keys.p256dh,auth:j.keys.auth,tz});
+    if(error)throw error;
+    toast('Lembretes ativados',false,true);
+  }catch(e){toast('Não deu para ativar: '+String(e&&e.message||e).slice(0,60))}
+  renderNotif();
+}
+async function testNotif(){
+  try{const {data}=await sb.auth.getSession();const r=await fetch(FN+'?op=test',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token}});const j=await r.json();
+    toast(j.enviados?'Teste enviado: deve chegar em segundos':'O teste não chegou ao aparelho. Desative e ative de novo.')}catch(e){toast('Sem conexão')}
+}
+async function dropPush(){const sub=await pushSub();if(sub&&sb){try{await sb.from('firmo_push').delete().eq('endpoint',sub.endpoint)}catch(e){}await sub.unsubscribe().catch(()=>{})}}
 function renderSet(){
+  renderNotif();
   renderInstall();
   renderAreas();
   $('#snd').checked=S.fx.snd;$('#vib').checked=S.fx.vib;$('#cft').checked=S.fx.cft;
@@ -598,6 +640,8 @@ document.addEventListener('click',e=>{
   if(t.id==='add'){openEd(null);return}
   if(t.id==='addArea'){newArea();return}
   if(t.id==='openSetup'){showSetup();return}
+  if(t.id==='notif'){toggleNotif();return}
+  if(t.id==='notifTest'){testNotif();return}
   if(t.id==='install'){if(instEvt){instEvt.prompt();instEvt.userChoice.finally(()=>{instEvt=null;renderInstall()})}else{renderInstall();A($('#instHelp'),[{color:'var(--gold2)'},{color:'var(--mute)'}],{duration:1600})}return}
   if(t.dataset.ar){const a=S.areas.find(x=>x.id===t.dataset.ar),n=a&&askArea(a.n);if(n){doEv('disciplina_renomeada',{id:a.id,n});after(false);toast('Disciplina renomeada')}return}
   if(t.dataset.ad){const id=t.dataset.ad,used=S.tpl.reduce((c,d)=>c+d.filter(b=>b.a===id).length,0);
@@ -734,6 +778,7 @@ $('#accB').addEventListener('click',async e=>{
   if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Toque de novo para sair';return}
   b.textContent='Sincronizando…';
   if(!(await sync())){renderAcc();toast('Há ações que ainda não subiram. Conecte-se à internet antes de sair.',true);setTimeout(()=>$('#toast').classList.remove('on'),3500);return}
+  await dropPush();
   try{await sb.auth.signOut()}catch(x){}
   try{localStorage.removeItem(SYK)}catch(e){}
   user=null;adopt({});renderAcc();syncStat('');showAuth('in');
@@ -754,7 +799,7 @@ async function boot(){
   user=data&&data.session?data.session.user:null;renderAcc();
   if(user)sync();else showAuth('in');
 }
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 const roInd=new ResizeObserver(()=>placeInd());roInd.observe(document.body);
 render(false);
 const sp=$('#splash');
