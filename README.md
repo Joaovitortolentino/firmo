@@ -4,6 +4,7 @@ Rotina de estudos gamificada: cronograma semanal, XP, níveis, sequência de dia
 
 - App: https://joaovitortolentino.github.io/firmo/
 - Front-end: HTML/CSS/JS puro, PWA (instalável no iPhone pela opção "Adicionar à Tela de Início" do Safari).
+- Livro é opcional (Ajustes > Livro): ligado, aparecem a aba Leitura, os desafios de capítulo e página e as medalhas de leitura.
 - Cada usuário monta a própria rotina: conta nova começa vazia e abre um painel para criar disciplinas, horários de estudo, sono e livro. Contas criadas antes disso mantêm a rotina original.
 - Conta obrigatória (e-mail e senha). Dados no Supabase, protegidos por RLS (cada usuário só acessa os próprios):
   - `firmo_state`: estado atual, sincronizado entre aparelhos.

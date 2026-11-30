@@ -61,8 +61,11 @@
       <li><label class="fr">Dormir<input id="suBed" type="time"></label></li>
       <li><label class="fr">Acordar<input id="suWake" type="time"></label></li>
     </ul>
-    <h2 class="gh"><span>4. Livro que está lendo (opcional)</span></h2>
+    <h2 class="gh"><span>4. Livro (opcional)</span></h2>
     <ul class="group">
+      <li><label class="fr">Estou lendo um livro<input class="sw" id="suBookOn" type="checkbox"></label></li>
+    </ul>
+    <ul class="group" id="suBookF" hidden style="margin-top:8px">
       <li><label class="fr">Livro<input id="suBk" maxlength="80" style="max-width:62%" placeholder="Nome do livro"></label></li>
       <li><label class="fr">Capítulos<input id="suBn" type="number" min="1" max="200" inputmode="numeric" value="20"></label></li>
     </ul>
@@ -103,7 +106,7 @@
     <ul class="group" id="quests" data-in></ul>
     <h2 class="gh" data-in><span>Medalhas</span><span id="mN"></span></h2>
     <div class="medals" id="medals" data-in></div>
-    <p class="note" data-in>XP: cada bloco vale 1 XP a cada 3 min, desafios diários de 5 a 30 XP, missões semanais de 80 a 150 XP e cada capítulo lido 20 XP.</p>
+    <p class="note" data-in>XP: cada bloco vale 1 XP a cada 3 min, desafios diários de 5 a 30 XP, missões semanais de 80 a 150 XP e, com o livro ligado, 20 XP por capítulo.</p>
   </section>
   <section class="page" id="p-progresso">
     <h1 class="lt" data-in>Progresso</h1>
@@ -145,7 +148,9 @@
     <p class="note" data-in>Seus dados ficam na nuvem, sincronizam entre aparelhos e toda ação fica registrada.</p>
     <h2 class="gh" data-in><span>Disciplinas</span></h2>
     <ul class="group" id="areas" data-in></ul>
-    <p class="note" data-in>Leitura é fixa e usa o livro da aba Leitura.</p>
+    <h2 class="gh" data-in><span>Livro</span></h2>
+    <ul class="group" data-in><li><label class="fr">Acompanhar um livro<input class="sw" id="bookOn" type="checkbox"></label></li></ul>
+    <p class="note" data-in>Ligado, aparece a aba Leitura para marcar capítulos e a página, com desafios e medalhas de leitura.</p>
     <h2 class="gh" data-in><span>App</span></h2>
     <ul class="group" data-in><li><button class="rowb" id="install">Instalar app</button></li></ul>
     <p class="note" id="instHelp" data-in></p>

@@ -77,7 +77,7 @@ const LVT=['Iniciante','Aprendiz','Estudante','Dedicado','Focado','Disciplinado'
 const cum=L=>{let c=0;for(let i=2;i<=L;i++)c+=200+100*(i-2);return c};
 const lvOf=xp=>{let L=1;while(xp>=cum(L+1))L++;return L};
 const lvName=L=>L<=10?(S.legacy?LVT_OLD:LVT)[L-1]:'Lenda '+(L-9);
-const areaList=()=>S.areas.concat(READ);
+const areaList=()=>S.readOn||S.tpl.some(d=>d.some(b=>b.a==='read'))?S.areas.concat(READ):S.areas;
 const areaName=id=>(areaList().find(a=>a.id===id)||{n:'Sem disciplina'}).n;
 const FLAME='<path class="fl" d="M12 1c.8 4 6.5 6.6 6.5 12.6A6.5 6.5 0 0 1 12 20.2a6.5 6.5 0 0 1-6.5-6.6c0-3.1 1.7-5.2 3.5-6.6.1 2.5 1.2 4 2.7 4.4-.5-3.9.1-7.6.3-10.4z"/>';
 const ico=(d,w=2)=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -98,9 +98,9 @@ function chals(dt){
   const pool=[];
   if(early.length)pool.push(['early',early.some(b=>W[b.id])?1:0,1]);
   if(rd.length)pool.push(['read',rd.filter(b=>W[b.id]).length,rd.length]);
-  pool.push(['law',Math.min(1,lawsDay),1]);
+  if(S.readOn)pool.push(['law',Math.min(1,lawsDay),1]);
   if(study.length>=2)pool.push(['focus',Math.min(2,study.filter(b=>W[b.id]).length),2]);
-  pool.push(['page',S.pageLog.includes(ds)?1:0,1]);
+  if(S.readOn)pool.push(['page',S.pageLog.includes(ds)?1:0,1]);
   let s=hash(ds)%2147483647;const picks=[];
   while(picks.length<2&&pool.length){s=(s*16807+11)%2147483647;picks.push(pool.splice(s%pool.length,1)[0])}
   return [['all',bl.filter(b=>W[b.id]).length,bl.length],...picks].map(([id,cur,goal])=>Object.assign({id,cur:Math.min(cur,goal),goal,ok:goal>0&&cur>=goal},CH[id]));
@@ -308,8 +308,9 @@ function renderDesafios(D){
   $('#qdot').classList.toggle('on',qs.some(q=>!q.ok&&q.cur/q.goal>=.75));
   $('#quests').innerHTML=qs.length?'':'<li class="empty">Monte sua rotina para liberar as missões da semana.</li>';
   if(qs.length)$('#quests').innerHTML=qs.map(q=>`<li class="ch${q.ok?' ok':''}"><span class="ic">${q.ok?ICONS.check:ICONS[q.ic]}</span><div><b>${esc(q.n)}</b><div class="bar6"><i style="width:${q.cur/q.goal*100}%"></i></div><div class="cnt">${q.pct?q.cur+'%':q.cur} de ${q.pct?q.goal+'%':q.goal}</div></div><span class="pill">+${q.x} XP</span></li>`).join('');
-  $('#mN').textContent=`${D.ach.size} de ${ACH.length}`;
-  $('#medals').innerHTML=ACH.map(a=>{const on=D.ach.has(a.id);return `<div class="med${on?'':' lock'}">${medalSVG(on)}<b>${esc(a.n)}</b><span>${esc(a.d)}</span></div>`}).join('');
+  const BOOK_ACH=['l12','l24','l48'],shown=ACH.filter(a=>S.readOn||!BOOK_ACH.includes(a.id));
+  $('#mN').textContent=`${shown.filter(a=>D.ach.has(a.id)).length} de ${shown.length}`;
+  $('#medals').innerHTML=shown.map(a=>{const on=D.ach.has(a.id);return `<div class="med${on?'':' lock'}">${medalSVG(on)}<b>${esc(a.n)}</b><span>${esc(a.d)}</span></div>`}).join('');
 }
 function weekStuff(){
   const mon=curMon(),key=isoKey(mon),W=wk(),end=new Date(mon);end.setDate(end.getDate()+6);
@@ -401,7 +402,7 @@ function renderSetup(){
   $('#suGo').textContent=all.length?`Começar com ${all.length} bloco${all.length>1?'s':''}`:'Começar';
 }
 function showSetup(){
-  $('#suBed').value=S.bed;$('#suWake').value=S.wake;$('#suBk').value=S.book.t;$('#suBn').value=S.book.n;$('#suMsg').textContent='';
+  $('#suBed').value=S.bed;$('#suWake').value=S.wake;$('#suBk').value=S.book.t;$('#suBn').value=S.book.n;$('#suBookOn').checked=!!S.readOn;$('#suBookF').hidden=!S.readOn;$('#suMsg').textContent='';
   renderSetup();const el=$('#setup');el.hidden=false;el.scrollTop=0;A($('.sbox'),UP,{duration:460});
 }
 const needSetup=()=>user&&!S.legacy&&!S.setupDone&&!S.tpl.some(d=>d.length);
@@ -410,8 +411,10 @@ function closeSetup(){
   const bed=$('#suBed').value,wake=$('#suWake').value,bk=$('#suBk').value.trim(),bn=Math.max(1,Math.min(200,parseInt($('#suBn').value,10)||20));
   if(bed&&bed!==S.bed)doEv('ajuste',{k:'dormir',v:bed});
   if(wake&&wake!==S.wake)doEv('ajuste',{k:'acordar',v:wake});
-  if(bk&&bk!==S.book.t)doEv('livro_nome',{v:bk});
-  if(bn!==S.book.n)doEv('livro_capitulos',{v:bn});
+  const bookOn=$('#suBookOn').checked&&!!bk;
+  if(bookOn!==!!S.readOn)doEv('ajuste',{k:'livro',v:bookOn});
+  if(bookOn&&bk!==S.book.t)doEv('livro_nome',{v:bk});
+  if(bookOn&&bn!==S.book.n)doEv('livro_capitulos',{v:bn});
   if(!S.setupDone)doEv('rotina_configurada');
   ui.day=todayIdx;ui.off=0;after(true);$('#setup').hidden=true;go('hoje');
 }
@@ -488,6 +491,7 @@ async function testNotif(){
 }
 async function dropPush(){const sub=await pushSub();if(sub&&sb){try{await sb.from('firmo_push').delete().eq('endpoint',sub.endpoint)}catch(e){}await sub.unsubscribe().catch(()=>{})}}
 function renderSet(){
+  $('#bookOn').checked=!!S.readOn;
   renderNotif();
   renderInstall();
   renderAreas();
@@ -499,6 +503,8 @@ function renderSet(){
   sp.classList.toggle('warn',sl<420);
 }
 function showPage(){
+  if(!S.readOn&&page==='leitura')page='hoje';
+  $('#tabs [data-pg="leitura"]').hidden=!S.readOn;
   PAGES.forEach(p=>$('#p-'+p).classList.toggle('on',p===page));
   $$('#tabs [data-pg]').forEach(b=>{b.classList.toggle('on',b.dataset.pg===page);b.setAttribute('aria-current',b.dataset.pg===page?'page':'false')});
   $$('#ranges button').forEach(b=>b.classList.toggle('on',b.dataset.rg===ui.rg));
@@ -557,7 +563,7 @@ function apply(X,ev){
     case 'capitulo':{const i=X.laws.indexOf(v.n);if(v.feito){if(i<0)X.laws.push(v.n);X.lawAt[v.n]=v.at||at}else{if(i>-1)X.laws.splice(i,1);delete X.lawAt[v.n]}break}
     case 'pagina':{X.page=v.v;const ds=v.dia||dkey(new Date(at));if(!X.pageLog.includes(ds)){X.pageLog.push(ds);X.pageLog=X.pageLog.slice(-400)}break}
     case 'total_paginas':X.total=v.v;break;
-    case 'ajuste':if(v.k==='dormir')X.bed=v.v;else if(v.k==='acordar')X.wake=v.v;else if(v.k in X.fx)X.fx[v.k]=!!v.v;break;
+    case 'ajuste':if(v.k==='livro')X.readOn=!!v.v;else if(v.k==='dormir')X.bed=v.v;else if(v.k==='acordar')X.wake=v.v;else if(v.k in X.fx)X.fx[v.k]=!!v.v;break;
     case 'livro_nome':X.book.t=v.v;X.tpl.forEach(d=>d.forEach(b=>{if(b.a==='read')b.t=v.v}));break;
     case 'livro_capitulos':X.book.n=v.v;X.laws=X.laws.filter(x=>x<=v.v);Object.keys(X.lawAt).forEach(k=>{if(+k>v.v)delete X.lawAt[k]});break;
     case 'livro_novo':X.lawArc+=X.laws.length;X.lawAtArc=X.lawAtArc.concat(Object.values(X.lawAt)).slice(-2000);X.laws=[];X.lawAt={};X.page=0;X.total=0;X.book={t:'Novo livro',n:20};break;
@@ -609,6 +615,9 @@ $('#form').addEventListener('submit',e=>{
 });
 $('#del').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Toque de novo para excluir';return}const id=edId,b0=find(id);closeEd();doEv('bloco_excluido',{id,titulo:b0&&b0.t});after(true)});
 $('#cancel').addEventListener('click',closeEd);
+$('#bookOn').addEventListener('change',e=>{const on=e.target.checked;doEv('ajuste',{k:'livro',v:on});after(false);
+  if(on){go('leitura');if(!S.book.t){toast('Cadastre o livro e quantos capítulos ele tem');setTimeout(()=>$('#bkT').focus(),400)}}else toast('Livro desligado. Seu progresso fica guardado.')});
+$('#suBookOn').addEventListener('change',e=>{$('#suBookF').hidden=!e.target.checked});
 $('#f-a').addEventListener('change',e=>{if(e.target.value!=='__new')return;const id=newArea();fillAreas(id||(S.areas[0]||READ).id)});
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeEd()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(celeOn)nextCele();else closeEd()}});
