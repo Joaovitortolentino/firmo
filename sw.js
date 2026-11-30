@@ -1,4 +1,4 @@
-const CACHE = 'firmo-v16';
+const CACHE = 'firmo-v17';
 const CORE = [
   './', './index.html', './css/style.css', './js/app.js', './manifest.webmanifest',
   './icons/logo.svg', './icons/owl-apple-180.png', './icons/owl-192.png', './icons/owl-512.png',
@@ -17,7 +17,8 @@ self.addEventListener('fetch', e => {
   if (url.hostname.endsWith('supabase.co')) return;
   if (url.origin === location.origin) {
     // rede primeiro: atualizações chegam logo; cache quando offline
-    e.respondWith(fetch(req).then(r => {
+    // sempre confere com o servidor (ignora a guarda de 10 min do GitHub Pages); se nada mudou, a resposta é curta (304)
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
       const copy = r.clone();
       caches.open(CACHE).then(c => c.put(req, copy));
       return r;

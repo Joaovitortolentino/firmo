@@ -588,6 +588,7 @@ async function testNotif(){
 }
 async function dropPush(){const sub=await pushSub();if(sub&&sb){try{await sb.from('firmo_push').delete().eq('endpoint',sub.endpoint)}catch(e){}await sub.unsubscribe().catch(()=>{})}}
 function renderSet(){
+  $('#ver').textContent=`Firmo · versão ${APP_VER}`;
   $('#bookOn').checked=!!S.readOn;
   renderNotif();
   renderInstall();
@@ -779,7 +780,7 @@ $('#newBook').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset
   act(()=>doEv('livro_novo',{anterior:S.book.t,capitulos_lidos:S.laws.length}),null);
   renderRead();toast('Novo livro: edite o nome e os capítulos');});
 /* ---------- conta e sincronização ---------- */
-const APP_URL=location.origin+location.pathname;
+const APP_URL=location.origin+location.pathname,APP_VER='17';
 const syncStat=t=>{$('#syncS').textContent=t};
 function renderAcc(){$('#accE').textContent=user?user.email:'Não conectado';const b=$('#accB');b.textContent=user?'Sair':'Entrar';b.dataset.arm=''}
 function adopt(data){S=normalize(data);saveLocal();lastD=derive();lastLv=lastD.level;ACH.forEach(a=>{if(lastD.ach.has(a.id)&&!S.seen.includes(a.id))S.seen.push(a.id)});render(false)}
@@ -913,7 +914,7 @@ async function boot(){
   user=data&&data.session?data.session.user:null;renderAcc();
   if(user)sync();else showAuth('in');
 }
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 const roInd=new ResizeObserver(()=>placeInd());roInd.observe(document.body);
 render(false);
 const sp=$('#splash');
