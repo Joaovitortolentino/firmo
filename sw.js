@@ -1,4 +1,4 @@
-const CACHE = 'firmo-v12';
+const CACHE = 'firmo-v13';
 const CORE = [
   './', './index.html', './css/style.css', './js/app.js', './manifest.webmanifest',
   './icons/logo.svg', './icons/owl-apple-180.png', './icons/owl-192.png', './icons/owl-512.png',

@@ -256,18 +256,25 @@ Object.assign(SFX,{
 const soundOK=()=>!!AC&&AC.state==='running';  // não cria o áudio fora de um toque (o iPhone pode travá-lo)  // sem toque prévio o navegador bloqueia o áudio
 const buzz=p=>{try{if(S.fx.vib&&navigator.vibrate)navigator.vibrate(p)}catch(e){}};
 const cv=$('#fx'),cx=cv.getContext('2d');let parts=[],raf=0;
-function fit(){const r=window.devicePixelRatio||1;cv.width=innerWidth*r;cv.height=innerHeight*r;cx.setTransform(r,0,0,r,0,0)}
-fit();addEventListener('resize',fit);
+// confete: canvas fica escondido quando não há animação, e é limpo por inteiro a cada quadro
+// (no iPhone o canvas fixo às vezes deixava rastros presos na tela)
+let fxT=0;
+function wipe(){cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.restore()}
+function fit(){const r=window.devicePixelRatio||1;cv.width=Math.round(innerWidth*r);cv.height=Math.round(innerHeight*r);cx.setTransform(r,0,0,r,0,0)}
+function fxStop(){parts=[];if(raf)cancelAnimationFrame(raf);raf=0;clearTimeout(fxT);wipe();cv.style.visibility='hidden';cv.width=cv.width}
+cv.style.visibility='hidden';
+addEventListener('resize',()=>{if(raf)fit()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)fxStop()});
 const COLS=['#d4af37','#f1d27a','#fff3c4','#b8902a','#ffffff'];
-function spawn(p){parts.push(Object.assign({g:.22,w:4+Math.random()*5,h:7+Math.random()*8,r:Math.random()*6.3,vr:(Math.random()-.5)*.35,c:COLS[Math.floor(Math.random()*COLS.length)],life:0,max:70+Math.random()*60},p));if(!raf)raf=requestAnimationFrame(loop)}
+function spawn(p){parts.push(Object.assign({g:.22,w:4+Math.random()*5,h:7+Math.random()*8,r:Math.random()*6.3,vr:(Math.random()-.5)*.35,c:COLS[Math.floor(Math.random()*COLS.length)],life:0,max:70+Math.random()*60},p));if(!raf){fit();cv.style.visibility='visible';raf=requestAnimationFrame(loop)}clearTimeout(fxT);fxT=setTimeout(fxStop,9000)}
 function burst(x,y,n,pw){if(RM||!S.fx.cft)return;for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=pw*(.4+Math.random()*.8);spawn({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-pw*.6})}}
 function rain(n){if(RM||!S.fx.cft)return;for(let i=0;i<n;i++)spawn({x:Math.random()*innerWidth,y:-20-Math.random()*innerHeight*.5,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,g:.08,max:160+Math.random()*80})}
 function loop(){
-  cx.clearRect(0,0,innerWidth,innerHeight);
+  wipe();
   parts=parts.filter(p=>p.life<p.max&&p.y<innerHeight+40);
   for(const p of parts){p.life++;p.vy+=p.g;p.vx*=.985;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;
     cx.save();cx.globalAlpha=Math.max(0,1-p.life/p.max);cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.life*.12+p.r)));cx.restore()}
-  raf=parts.length?requestAnimationFrame(loop):0;if(!raf)cx.clearRect(0,0,innerWidth,innerHeight);
+  raf=parts.length?requestAnimationFrame(loop):0;if(!raf)fxStop();
 }
 function floatTxt(x,y,txt){const s=document.createElement('span');s.className='fxp';s.textContent=txt;s.style.left=x+'px';s.style.top=(y-14)+'px';s.style.transform='translate(-50%,0)';document.body.appendChild(s);
   const a=A(s,[{opacity:0,transform:'translate(-50%,0) scale(.6)'},{opacity:1,transform:'translate(-50%,-28px) scale(1.15)',offset:.3},{opacity:0,transform:'translate(-50%,-80px) scale(1)'}],{duration:1200,easing:'ease-out',fill:'forwards'});
