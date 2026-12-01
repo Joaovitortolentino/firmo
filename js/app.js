@@ -498,6 +498,48 @@ function showSetup(){
 }
 const needSetup=()=>user&&!S.legacy&&!S.setupDone&&!S.tpl.some(d=>d.length);
 function maybeSetup(){if(needSetup()&&$('#setup').hidden&&$('#auth').hidden)showSetup()}
+/* ---------- tutorial guiado (aparece uma vez por conta, depois do painel de rotina) ---------- */
+const TOUR=[
+  {sel:null,t:'Bem-vindo ao Firmo',p:'Um tour rápido para você aproveitar o app. Dá para pular quando quiser e rever depois em Ajustes.'},
+  {sel:'.hero',t:'Seu dia',p:'O anel mostra quantos blocos você já concluiu hoje, o XP do dia e quanto falta para fechar o dia.'},
+  {sel:'#list .ck',t:'Concluir um bloco',p:'Terminou de estudar? Toque no quadrado. Cada bloco vale XP: 1 ponto a cada 3 minutos.'},
+  {sel:'#list .ed',t:'Editar ou excluir',p:'Toque na seta para mudar título, disciplina, horário ou duração, ou para excluir o bloco.'},
+  {sel:'#seg',t:'Dias da semana',p:'Toque num dia para ver os blocos dele. Sua rotina se repete toda semana.'},
+  {sel:'#add',t:'Adicionar bloco',p:'Crie novos blocos quando quiser, em qualquer dia.'},
+  {sel:'#chals',t:'Desafios do dia',p:'"Feche o dia" vale +30 XP. Os outros são extras da sua disciplina: faça e toque no ícone para marcar.'},
+  {sel:'.pbar',t:'Sequência e nível',p:'A chama conta os dias seguidos estudando. A barra mostra seu XP até o próximo nível. Não quebre a corrente.'},
+  {sel:'#tabs [data-pg="desafios"]',t:'Aba Desafios',p:'Missões da semana com XP extra, seu nível e as medalhas que você já conquistou.'},
+  {sel:'#tabs [data-pg="progresso"]',t:'Aba Progresso',p:'Gráfico das horas estudadas na semana, no mês e no ano, e horas por disciplina.'},
+  {sel:'#tabs [data-pg="ajustes"]',t:'Aba Ajustes',p:'Disciplinas, lembretes no celular, livro, sons e instalar o app. Dica: ative os lembretes.'},
+  {sel:null,t:'Pronto!',p:'Agora é com você. Bom estudo!'}];
+let tourI=-1,TS=[];
+const vis=el=>!!el&&el.offsetParent!==null;
+function tourShow(i){
+  tourI=i;const s=TS[i],sp=$('#tour .tspot'),bub=$('#tour .tbub'),last=i===TS.length-1;
+  $('#tN').textContent=`${i+1} de ${TS.length}`;$('#tT').textContent=s.t;$('#tP').textContent=s.p;
+  $('#tPrev').hidden=i===0;$('#tNext').textContent=last?'Começar a estudar':'Próximo';$('#tSkip').hidden=last;
+  const el=s.sel&&$$(s.sel).find(vis);
+  const place=()=>{
+    if(!el){sp.classList.add('none');sp.style.cssText='left:50%;top:50%';bub.style.top=Math.max(16,(innerHeight-bub.offsetHeight)/2)+'px';return}
+    sp.classList.remove('none');const r=el.getBoundingClientRect(),pad=6,h=bub.offsetHeight,below=r.bottom+pad+12;
+    sp.style.cssText=`left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px`;
+    bub.style.top=(below+h<innerHeight-12?below:Math.max(12,r.top-pad-12-h))+'px'};
+  if(el){const r=el.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-90){el.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});setTimeout(place,RM?0:400)}else place()}else place();
+  A(bub,[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:260});
+}
+function startTour(){
+  if(page!=='hoje')go('hoje');
+  if(!S.tpl[ui.day].length){const d=S.tpl.findIndex(x=>x.length);if(d>-1){ui.day=d;ui.off=0;renderDay(false);refresh()}}  // mostra um dia que tenha blocos
+  window.scrollTo(0,0);
+  TS=TOUR.filter(s=>!s.sel||$$(s.sel).some(vis));   // pula o que não existe (ex.: rotina sem blocos)
+  $('#tour').hidden=false;tourShow(0);
+}
+function endTour(){$('#tour').hidden=true;tourI=-1;window.scrollTo(0,0);if(!S.tourDone){doEv('tour_visto');persist()}}
+$('#tour').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.id==='tNext'){if(tourI<TS.length-1)tourShow(tourI+1);else endTour()}
+  else if(t.id==='tPrev'){if(tourI>0)tourShow(tourI-1)}
+  else if(t.id==='tSkip')endTour()});
+addEventListener('resize',()=>{if(tourI>=0)tourShow(tourI)});
 function closeSetup(){
   const bed=$('#suBed').value,wake=$('#suWake').value,bk=$('#suBk').value.trim(),bn=Math.max(1,Math.min(200,parseInt($('#suBn').value,10)||20));
   if(bed&&bed!==S.bed)doEv('ajuste',{k:'dormir',v:bed});
@@ -508,6 +550,7 @@ function closeSetup(){
   if(bookOn&&bn!==S.book.n)doEv('livro_capitulos',{v:bn});
   if(!S.setupDone)doEv('rotina_configurada');
   ui.day=todayIdx;ui.off=0;after(true);$('#setup').hidden=true;go('hoje');
+  if(!S.tourDone)setTimeout(startTour,900);
 }
 $('#suAF').addEventListener('submit',e=>{e.preventDefault();const inp=$('#suAN'),n=inp.value.trim().slice(0,40);if(!n)return;
   if(areaList().some(a=>a.n.toLowerCase()===n.toLowerCase())){$('#suMsg').textContent='Essa disciplina já existe.';return}
@@ -672,6 +715,7 @@ function apply(X,ev){
     case 'disciplina_renomeada':{const a=X.areas.find(a=>a.id===v.id);if(a)a.n=v.n;break}
     case 'disciplina_excluida':X.areas=X.areas.filter(a=>a.id!==v.id);break;
     case 'rotina_configurada':X.setupDone=true;break;
+    case 'tour_visto':X.tourDone=true;break;
     case 'desafio':{const L=X.chalDone[v.dia]||(X.chalDone[v.dia]=[]),i=L.indexOf(v.id);if(v.feito){if(i<0)L.push(v.id)}else if(i>-1)L.splice(i,1);if(!L.length)delete X.chalDone[v.dia];break}
   }
   return X;
@@ -722,11 +766,11 @@ $('#bookOn').addEventListener('change',e=>{const on=e.target.checked;doEv('ajust
 $('#suBookOn').addEventListener('change',e=>{$('#suBookF').hidden=!e.target.checked});
 $('#f-a').addEventListener('change',e=>{if(e.target.value!=='__new')return;const id=newArea();fillAreas(id||(S.areas[0]||READ).id)});
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeEd()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(celeOn)nextCele();else closeEd()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(tourI>=0)endTour();else if(celeOn)nextCele();else closeEd()}});
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(PAGES.includes(h))go(h)});
 const center=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}};
 document.addEventListener('click',e=>{
-  const t=e.target.closest('button');if(!t||t.closest('#form')||t.closest('#cele')||t.closest('#setup'))return;
+  const t=e.target.closest('button');if(!t||t.closest('#form')||t.closest('#cele')||t.closest('#setup')||t.closest('#tour'))return;
   if(t.dataset.pg){go(t.dataset.pg);return}
   if(t.dataset.rg){ui.rg=t.dataset.rg;chartSel=null;chartAnim=true;showPage();placeInd();drawChart();saveUi();return}
   if(t.dataset.day!==undefined){const d=+t.dataset.day,ch=d!==ui.day;ui.day=d;if(t.dataset.go){renderDay(false);refresh();go(t.dataset.go)}else{renderDay(ch);refresh();if(ch){A($('#chals'),UP,{duration:360});A($('.hero'),[{opacity:.4},{opacity:1}],{duration:360})}}return}
@@ -755,6 +799,7 @@ document.addEventListener('click',e=>{
   if(t.id==='add'){openEd(null);return}
   if(t.id==='addArea'){newArea();return}
   if(t.id==='openSetup'){showSetup();return}
+  if(t.id==='openTour'){startTour();return}
   if(t.id==='notif'){toggleNotif();return}
   if(t.id==='notifTest'){testNotif();return}
   if(t.id==='install'){if(instEvt){instEvt.prompt();instEvt.userChoice.finally(()=>{instEvt=null;renderInstall()})}else{renderInstall();A($('#instHelp'),[{color:'var(--gold2)'},{color:'var(--mute)'}],{duration:1600})}return}
@@ -780,7 +825,7 @@ $('#newBook').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset
   act(()=>doEv('livro_novo',{anterior:S.book.t,capitulos_lidos:S.laws.length}),null);
   renderRead();toast('Novo livro: edite o nome e os capítulos');});
 /* ---------- conta e sincronização ---------- */
-const APP_URL=location.origin+location.pathname,APP_VER='17';
+const APP_URL=location.origin+location.pathname,APP_VER='18';
 const syncStat=t=>{$('#syncS').textContent=t};
 function renderAcc(){$('#accE').textContent=user?user.email:'Não conectado';const b=$('#accB');b.textContent=user?'Sair':'Entrar';b.dataset.arm=''}
 function adopt(data){S=normalize(data);saveLocal();lastD=derive();lastLv=lastD.level;ACH.forEach(a=>{if(lastD.ach.has(a.id)&&!S.seen.includes(a.id))S.seen.push(a.id)});render(false)}
